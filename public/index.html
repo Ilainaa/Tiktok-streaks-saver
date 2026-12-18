@@ -8,8 +8,9 @@
   <meta name="description" content="Daily TikTok streak reminders — no TikTok login required." />
   <title>Tiktok Streaks saver</title>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -41,7 +42,7 @@
       <img class="logo small" src="/icon-192.png" alt="" aria-hidden="true" />
       <div class="app-brand">
         <strong data-app-name>Tiktok Streaks saver</strong>
-        <span class="app-version">v1.0.4</span>
+        <span class="app-version">v1.0.5</span>
       </div>
       <span class="spacer"></span>
       <div class="lang-switch" role="group" aria-label="Language">
@@ -115,6 +116,14 @@
       <div class="section-head">
         <h2 data-i18n="remindersTitle">Reminders</h2>
         <button id="openTemplateModalBtn" class="btn btn-primary" type="button" data-i18n="addTemplate">+ Add Template</button>
+      </div>
+      <div class="card today-streak-card" id="todayStreakCard">
+        <div class="row-between">
+          <h3 data-i18n="todayStreakStatus">Today's Streak Status</h3>
+          <span id="todayStreakBadge" class="badge" hidden></span>
+        </div>
+        <p class="hint" id="todayStreakHint"></p>
+        <button id="todaySentBtn" class="btn btn-success today-sent-btn" type="button" data-i18n="sentTodayBtn">Sent today</button>
       </div>
       <div id="templatesList"></div>
 
@@ -273,6 +282,64 @@
         </label>
         <button id="saveSettingsBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="saveReminderSettings">Save reminder settings</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ONBOARDING MODAL (v1.0.5, new users only, non-dismissible until notifications are on) -->
+  <div id="onboardingModal" class="modal-backdrop" data-non-dismissible="true" hidden>
+    <div class="modal onboarding-modal" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+      <img class="logo onboarding-logo" src="/icon-192.png" alt="" aria-hidden="true" />
+      <p class="onboarding-step-of" id="onboardingStepOf"></p>
+
+      <!-- Step 1: Add to Home Screen -->
+      <div id="onboardingStep1">
+        <h3 id="onboardingTitle" data-i18n="onboardingStep1Title">Add to your Home Screen</h3>
+        <p class="hint" data-i18n="onboardingStep1Body">Install the app on your Home Screen first — on iPhone, push notifications only work after you open the app from the Home Screen icon.</p>
+        <p class="banner onboarding-installed" id="onboardingInstalledNote" hidden></p>
+        <div class="home-screen-body">
+          <h4 data-i18n="homeScreenIos">iOS (Safari)</h4>
+          <ol>
+            <li data-i18n="iosStep1">Open this page in Safari.</li>
+            <li data-i18n="iosStep2">Tap the Share icon.</li>
+            <li data-i18n="iosStep3">Tap “Add to Home Screen”, then “Add”.</li>
+            <li data-i18n="iosStep4">Open the app from the new Home Screen icon, then come back here and tap Enable notifications.</li>
+          </ol>
+          <h4 data-i18n="homeScreenAndroid">Android (Chrome)</h4>
+          <ol>
+            <li data-i18n="andStep1">Tap the three dots menu (⋮).</li>
+            <li data-i18n="andStep2">Tap “Add to Home screen” or “Install app”.</li>
+            <li data-i18n="andStep3">Open the app from your Home Screen, then tap Enable notifications.</li>
+          </ol>
+        </div>
+        <div class="row onboarding-actions">
+          <button id="onboardingInstallBtn" class="btn btn-secondary" type="button" hidden data-i18n="onboardingInstall">Install app</button>
+          <button id="onboardingNextBtn" class="btn btn-primary onboarding-next" type="button" data-i18n="onboardingNext">Next</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Mandatory notifications -->
+      <div id="onboardingStep2" hidden>
+        <h3 data-i18n="onboardingStep2Title">Turn on notifications</h3>
+        <p class="hint" data-i18n="onboardingStep2Body">Notifications are required to use this app — they're how we remind you to send your daily streaks. Please allow notifications to continue.</p>
+        <div id="onboardingBlocked" class="banner onboarding-blocked" hidden>
+          <strong data-i18n="onboardingBlockedTitle">Notifications are required to use the app</strong>
+          <p data-i18n="onboardingBlockedBody">Notifications are blocked or not enabled yet, so you can't continue until they're turned on. Enable them in your browser/device settings (tap the lock/site-settings icon → Notifications → Allow), then tap Retry below.</p>
+          <button id="onboardingRetryBtn" class="btn btn-primary" type="button" data-i18n="onboardingRetry">Retry</button>
+        </div>
+        <div id="onboardingUnsupported" class="banner onboarding-blocked" hidden>
+          <strong data-i18n="onboardingUnsupportedTitle">Push notifications aren't supported here</strong>
+          <p data-i18n="onboardingUnsupportedBody">This browser/device doesn't support push notifications, so reminders can't turn on here. Open the installed app (Home Screen) or a supporting browser to get reminders — you can still look around for now.</p>
+        </div>
+        <div id="onboardingFallback" class="banner onboarding-blocked" hidden>
+          <strong data-i18n="onboardingFallbackTitle">We couldn't turn on notifications here</strong>
+          <p data-i18n="onboardingFallbackBody">Notifications couldn't be set up on this browser/device right now (for example, on an unsupported desktop browser). You can continue for now and turn them on later from the Reminders page — or add the app to your Home Screen and try again there.</p>
+        </div>
+        <div class="row onboarding-actions">
+          <button id="onboardingBackBtn" class="btn btn-ghost" type="button" data-i18n="onboardingBack">Back</button>
+          <button id="onboardingEnableBtn" class="btn btn-primary onboarding-next" type="button" data-i18n="enableNotifications">Enable notifications</button>
+          <button id="onboardingContinueBtn" class="btn btn-secondary" type="button" hidden data-i18n="onboardingContinue">Continue to app</button>
+        </div>
+      </div>
     </div>
   </div>
 

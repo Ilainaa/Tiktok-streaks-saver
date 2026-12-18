@@ -1,6 +1,7 @@
 "use strict";
-const CACHE = "tiktok-streaks-saver-v11";
-const CORE = ["/", "/index.html", "/styles.css", "/app.js", "/icons/icon.svg", "/icon-180.png", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
+// v1.0.5: bumped so devices fetch the new tiktok-icon.png icons + onboarding UI.
+const CACHE = "tiktok-streaks-saver-v12";
+const CORE = ["/", "/index.html", "/styles.css", "/app.js", "/tiktok-icon.png", "/icon-180.png", "/icon-192.png", "/icon-512.png", "/favicon.ico", "/favicon-32.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -37,8 +38,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || "TikTok streak reminder", {
       body,
-      icon: payload.icon || "/icons/icon.svg",
-      badge: payload.badge || "/icons/icon.svg",
+      icon: payload.icon || "/icon-192.png",
+      badge: payload.badge || "/icon-192.png",
       tag: payload.tag || "streak-reminder",
       data: { url: payload.url || "/", friendId: payload.friendId || null },
       actions: payload.friendId ? [{ action: "open-action", title: "Open reminder" }] : []

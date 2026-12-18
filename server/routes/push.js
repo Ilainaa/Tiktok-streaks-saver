@@ -40,7 +40,8 @@ router.post("/test", requireAuth, async (req, res, next) => {
     const delivered = await pushService.sendToUser(req.user._id, {
       title: config.appName,
       body: "Test push — reminders are working.",
-      icon: "/icons/icon.svg",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
       url: "/",
       tag: `test-${Date.now()}`
     });

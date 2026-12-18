@@ -4,6 +4,23 @@ A guest-first Progressive Web App that reminds you to send your daily TikTok
 streak messages — without ever touching TikTok's API, passwords, or cookies.
 You copy the message yourself; the app only reminds you.
 
+## v1.0.5
+
+- **New-user onboarding gate** (`tss_onboarding_v105_done` in localStorage):
+  Step 1 explains adding the app to the Home Screen (iOS Safari Share →
+  Add to Home Screen; Android Chrome ⋮ → Add to Home screen / Install app),
+  Step 2 requires enabling push notifications. The modal is non-dismissible
+  until notifications are on (denied/dismissed permission shows browser-setting
+  recovery instructions + Retry; unsupported/failing desktop browsers get a
+  warning + Continue fallback). The Reminders notifications button defaults
+  to the prominent ON/prompted state, reflecting the real permission/subscription.
+- **"Sent today" button** on the Reminders page marks all of today's streaks
+  sent via the existing per-friend complete route, flips to a checked state,
+  and resets at local midnight.
+- **Icons**: `public/tiktok-icon.png` (transparent TikTok logo) composited
+  centered onto solid pink `#EC4899` — regenerate with
+  `python3 scripts/generate-icons.py`. Service-worker cache bumped to v12.
+
 ## Proposed / implemented project structure
 
 ```
@@ -40,7 +57,9 @@ Tiktok streaks saver/
 │   ├── app.js                 guest session, Google Identity Services, all pages
 │   ├── styles.css
 │   ├── sw.js                  service worker (cache + push + notification click)
-│   └── icons/icon.svg
+│   ├── tiktok-icon.png        source icon artwork (TikTok logo, transparent)
+│   ├── icon-180/192/512.png   pink-background app icons (scripts/generate-icons.py)
+│   └── favicon.ico / favicon-32.png
 ├── uploads/profiles/          uploaded profile pictures (gitignored)
 ├── .env.example               every env var explained
 └── package.json

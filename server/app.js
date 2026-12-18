@@ -36,6 +36,7 @@ app.use("/uploads", express.static(path.join(os.tmpdir(), "tss-uploads"), { maxA
 // Public config for the frontend — app name comes from config/app.config.js
 app.get("/api/config", (req, res) => {
   res.json({
+    version: config.appVersion,
     appName: config.appName,
     tagline: config.appTagline,
     description: config.appDescription,

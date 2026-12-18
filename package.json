@@ -1,6 +1,6 @@
 {
   "name": "tiktok-streaks-saver",
-  "version": "1.0.0",
+  "version": "1.0.5",
   "description": "Tiktok Streaks saver - guest-first PWA that reminds you to send your daily TikTok streak messages. No TikTok password, cookies, or Developer API.",
   "private": true,
   "type": "commonjs",

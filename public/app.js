@@ -11,7 +11,8 @@ const state = {
   user: null,
   friends: [],
   templates: [],
-  action: null // { friendId, data }
+  action: null, // { friendId, data }
+  todayStatus: { done: 0, total: 0, loaded: false, completedIds: new Set() }
 };
 
 const TOKEN_KEY = "tss_token";
@@ -19,6 +20,8 @@ const GUEST_KEY = "tss_guest_id";
 const INVITE_KEY = "tss_pending_invite";
 const STARTED_KEY = "tss_started";
 const LANG_KEY = "tss_lang";
+const ONBOARDING_KEY = "tss_onboarding_v105_done";
+const SENT_TODAY_KEY = "tss_sent_today";
 const DEFAULTS = { reminderTime: "23:00", repeatIntervalMinutes: 2, maxRepeats: 15, snoozeMinutes: 10, timezone: "Asia/Bangkok" };
 
 const I18N = {
@@ -98,6 +101,30 @@ const I18N = {
     notificationsEnabledTapOff: "Notifications enabled (Tap to turn off)",
     enablingNotifications: "Enabling...", disablingNotifications: "Disabling...",
     notificationsDisabledToast: "Notifications turned off on this device.",
+    pushPrompt: "Notifications aren't on yet — tap “Enable notifications” to get your daily streak reminders.",
+    onboardingStepOf: "Step {current} of {total}",
+    onboardingStep1Title: "Add to your Home Screen",
+    onboardingStep1Body: "Install the app on your Home Screen first — on iPhone, push notifications only work after you open the app from the Home Screen icon.",
+    onboardingNext: "Next", onboardingBack: "Back", onboardingInstall: "Install app",
+    onboardingAlreadyInstalled: "You're already using the installed app ✓",
+    onboardingStep2Title: "Turn on notifications",
+    onboardingStep2Body: "Notifications are required to use this app — they're how we remind you to send your daily streaks. Please allow notifications to continue.",
+    onboardingBlockedTitle: "Notifications are required to use the app",
+    onboardingBlockedBody: "Notifications are blocked or not enabled yet, so you can't continue until they're turned on. Enable them in your browser/device settings (tap the lock/site-settings icon → Notifications → Allow), then tap Retry below.",
+    onboardingRetry: "Retry",
+    onboardingUnsupportedTitle: "Push notifications aren't supported here",
+    onboardingUnsupportedBody: "This browser/device doesn't support push notifications, so reminders can't turn on here. Open the installed app (Home Screen) or a supporting browser to get reminders — you can still look around for now.",
+    onboardingFallbackTitle: "We couldn't turn on notifications here",
+    onboardingFallbackBody: "Notifications couldn't be set up on this browser/device right now (for example, on an unsupported desktop browser). You can continue for now and turn them on later from the Reminders page — or add the app to your Home Screen and try again there.",
+    onboardingContinue: "Continue to app",
+    onboardingSkippedToast: "You can turn on notifications anytime from the Reminders page.",
+    todayStreakStatus: "Today's Streak Status",
+    todayStreakHintNone: "Add a friend first, then tap the button below after you send their streak.",
+    todayStreakHintPending: "Tap below once you've sent today's streak messages to stop today's reminders.",
+    todayStreakHintDone: "All done for today — reminders are paused. This resets tomorrow.",
+    todayStreakProgress: "{done} of {total} sent today",
+    sentTodayBtn: "Sent today", sentTodayBtnTh: "ส่งไฟเสร็จแล้ว",
+    sentTodayDone: "Sent today ✓",
     testSent: "Test push sent.", testNoSub: "No push subscription on this account yet — tap “Enable notifications” first.",
     navProfile: "Profile", navFriends: "Friends", navReminders: "Reminders",
     actionTitle: "Streak reminder", sayHiTo: "Say hi to", copyOpenTiktok: "Copy Message + Open TikTok",
@@ -205,6 +232,30 @@ const I18N = {
     notificationsEnabledTapOff: "เปิดการแจ้งเตือนอยู่ (แตะเพื่อปิด)",
     enablingNotifications: "กำลังเปิด...", disablingNotifications: "กำลังปิด...",
     notificationsDisabledToast: "ปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+    pushPrompt: "ยังไม่ได้เปิดการแจ้งเตือน — แตะ “เปิดการแจ้งเตือน” เพื่อรับการเตือนสตรีครายวันของคุณ",
+    onboardingStepOf: "ขั้นตอนที่ {current} จาก {total}",
+    onboardingStep1Title: "เพิ่มลงหน้าจอโฮมของคุณ",
+    onboardingStep1Body: "ติดตั้งแอปลงหน้าจอโฮมก่อน — บน iPhone การแจ้งเตือนแบบพุชจะทำงานได้หลังจากเปิดแอปจากไอคอนบนหน้าจอโฮมเท่านั้น",
+    onboardingNext: "ถัดไป", onboardingBack: "กลับ", onboardingInstall: "ติดตั้งแอป",
+    onboardingAlreadyInstalled: "คุณกำลังใช้แอปที่ติดตั้งแล้ว ✓",
+    onboardingStep2Title: "เปิดการแจ้งเตือน",
+    onboardingStep2Body: "จำเป็นต้องเปิดการแจ้งเตือนเพื่อใช้แอปนี้ — การแจ้งเตือนคือวิธีที่เราเตือนให้คุณส่งสตรีครายวัน กรุณาอนุญาตการแจ้งเตือนเพื่อดำเนินการต่อ",
+    onboardingBlockedTitle: "จำเป็นต้องเปิดการแจ้งเตือนเพื่อใช้แอป",
+    onboardingBlockedBody: "การแจ้งเตือนถูกบล็อกหรือยังไม่ได้เปิด คุณจึงดำเนินการต่อไม่ได้จนกว่าจะเปิดการแจ้งเตือน กรุณาเปิดในการตั้งค่าเบราว์เซอร์/อุปกรณ์ (แตะไอคอนล็อก/การตั้งค่าไซต์ → การแจ้งเตือน → อนุญาต) แล้วแตะลองอีกครั้งด้านล่าง",
+    onboardingRetry: "ลองอีกครั้ง",
+    onboardingUnsupportedTitle: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบพุช",
+    onboardingUnsupportedBody: "เบราว์เซอร์/อุปกรณ์นี้ไม่รองรับการแจ้งเตือนแบบพุช จึงเปิดการเตือนที่นี่ไม่ได้ กรุณาเปิดแอปที่ติดตั้งแล้ว (หน้าจอโฮม) หรือเบราว์เซอร์ที่รองรับเพื่อรับการเตือน — ระหว่างนี้คุณยังดูรอบ ๆ ได้",
+    onboardingFallbackTitle: "เราเปิดการแจ้งเตือนที่นี่ไม่ได้",
+    onboardingFallbackBody: "ยังตั้งค่าการแจ้งเตือนบนเบราว์เซอร์/อุปกรณ์นี้ไม่ได้ในขณะนี้ (เช่น บนเบราว์เซอร์เดสก์ท็อปที่ไม่รองรับ) คุณดำเนินการต่อได้ก่อน แล้วเปิดทีหลังได้จากหน้า “การแจ้งเตือน” — หรือเพิ่มแอปลงหน้าจอโฮมแล้วลองอีกครั้งที่นั่น",
+    onboardingContinue: "เข้าแอปเลย",
+    onboardingSkippedToast: "คุณเปิดการแจ้งเตือนได้ทุกเมื่อจากหน้า “การแจ้งเตือน”",
+    todayStreakStatus: "สถานะสตรีควันนี้",
+    todayStreakHintNone: "เพิ่มเพื่อนก่อน แล้วแตะปุ่มด้านล่างหลังจากส่งสตรีคให้พวกเขาแล้ว",
+    todayStreakHintPending: "แตะด้านล่างเมื่อคุณส่งข้อความสตรีควันนี้แล้ว เพื่อหยุดการเตือนของวันนี้",
+    todayStreakHintDone: "เรียบร้อยครบวันนี้แล้ว — การเตือนหยุดชั่วคราว และจะรีเซ็ตในวันพรุ่งนี้",
+    todayStreakProgress: "ส่งไปแล้ววันนี้ {done} จาก {total} คน",
+    sentTodayBtn: "ส่งไฟเสร็จแล้ว", sentTodayBtnTh: "ส่งไฟเสร็จแล้ว",
+    sentTodayDone: "ส่งไฟวันนี้แล้ว ✓",
     testSent: "ส่งทดสอบการแจ้งเตือนแล้ว", testNoSub: "ยังไม่มีการสมัครพุชในบัญชีนี้ — แตะ “เปิดการแจ้งเตือน” ก่อน",
     navProfile: "โปรไฟล์", navFriends: "เพื่อน", navReminders: "การเตือน",
     actionTitle: "การเตือนสตรีค", sayHiTo: "ทักทาย", copyOpenTiktok: "คัดลอกข้อความ + เปิด TikTok",
@@ -264,7 +315,10 @@ function setLang(lang) {
   renderProfile();
   renderFriends();
   renderTemplates();
+  renderTodayStreak();
   refreshPushStatus();
+  updateOnboardingStepOf();
+  renderOnboardingStep2State();
   updateGoogleStatusText();
   updateTemplateSaveLabel();
   refreshAllDirty();
@@ -694,6 +748,8 @@ async function loadFriends() {
   const data = await api("/api/friends");
   state.friends = data.friends;
   renderFriends();
+  renderTodayStreak();
+  void loadTodayStreakStatus();
 }
 
 /* ---------- Add Friend modal ---------- */
@@ -781,22 +837,39 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
+function pushSupported() {
+  return typeof window !== "undefined"
+    && "Notification" in window
+    && "PushManager" in window
+    && "serviceWorker" in navigator;
+}
+
 /* Button states for the Notifications card (toggle):
-   off/unsupported/denied -> gray "Enable notifications" (clickable unless
-   unsupported), Send test push disabled-gray. on -> pink "Notifications
-   enabled (Tap to turn off)" (clickable), Send test push active pink. */
+   prompt (v1.0.5 default intent: supported but permission undecided / not
+   subscribed) -> prominent pink "Enable notifications", Send test push
+   disabled-gray. on -> pink "Notifications enabled (Tap to turn off)",
+   Send test push active pink. off/denied -> gray "Enable notifications".
+   unsupported -> gray disabled. aria-pressed always reflects the real
+   subscribed+granted state. */
 function renderPushButtons(mode) {
   const enableBtn = $("#enablePushBtn");
   const testBtn = $("#testPushBtn");
   if (!enableBtn || !testBtn) return;
-  enableBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "is-clean", "btn-secondary", "btn-primary");
-  testBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "is-clean", "btn-ghost", "btn-secondary", "btn-primary");
+  enableBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "btn-push-prompt", "is-clean", "btn-secondary", "btn-primary");
+  testBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "btn-push-prompt", "is-clean", "btn-ghost", "btn-secondary", "btn-primary");
+  enableBtn.setAttribute("aria-pressed", String(mode === "on"));
   if (mode === "on") {
     enableBtn.classList.add("btn-push-on");
     enableBtn.disabled = false;
     enableBtn.textContent = t("notificationsEnabledTapOff");
     testBtn.classList.add("btn-primary");
     testBtn.disabled = false;
+  } else if (mode === "prompt") {
+    enableBtn.classList.add("btn-push-prompt");
+    enableBtn.disabled = false;
+    enableBtn.textContent = t("enableNotifications");
+    testBtn.classList.add("is-clean");
+    testBtn.disabled = true;
   } else {
     enableBtn.classList.add("btn-push-off");
     enableBtn.disabled = mode === "unsupported";
@@ -824,7 +897,7 @@ async function getPushRegistration() {
 async function refreshPushStatus() {
   const el = $("#pushStatus");
   if (!el) return;
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+  if (!pushSupported()) {
     el.textContent = t("pushUnsupported");
     renderPushButtons("unsupported");
     return;
@@ -839,11 +912,54 @@ async function refreshPushStatus() {
       el.textContent = t("pushBlocked");
       renderPushButtons("off");
     } else {
-      el.textContent = t("pushNotEnabled");
-      renderPushButtons("off");
+      // Default (v1.0.5): undecided permission or granted-but-unsubscribed is
+      // rendered as the prominent ON/prompted state, ready to tap.
+      el.textContent = t("pushPrompt");
+      renderPushButtons("prompt");
     }
   } catch {
-    renderPushButtons("off");
+    renderPushButtons("prompt");
+  }
+}
+
+/* Subscribe this device to push (permission prompt + PushManager + backend
+   row). Shared by the Reminders toggle and the onboarding gate; callers must
+   have a session (token) before calling. Returns a result object instead of
+   toasting so onboarding can keep its blocking modal up on failure:
+   { ok:true } | { ok:false, reason: unsupported|no-config|denied|dismissed|error, error? } */
+async function subscribeToPush() {
+  if (!pushSupported()) return { ok: false, reason: "unsupported" };
+  if (!state.config?.vapidPublicKey) return { ok: false, reason: "no-config" };
+  try {
+    const reg = await getPushRegistration();
+    let sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    if (sub && Notification.permission === "granted") {
+      await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+      return { ok: true, subscription: sub };
+    }
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      return { ok: false, reason: permission === "denied" ? "denied" : "dismissed" };
+    }
+    const reg2 = reg || await navigator.serviceWorker.register("/sw.js");
+    sub = await reg2.pushManager.getSubscription().catch(() => null);
+    if (!sub) {
+      // Some browsers (headless/desktop without a push service) never settle
+      // subscribe(); race a timeout so callers surface the fallback instead
+      // of spinning forever.
+      const subscribePromise = reg2.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(state.config.vapidPublicKey)
+      });
+      sub = await Promise.race([
+        subscribePromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Push subscription timed out")), 15000))
+      ]);
+    }
+    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    return { ok: true, subscription: sub };
+  } catch (e) {
+    return { ok: false, reason: "error", error: e };
   }
 }
 
@@ -870,20 +986,283 @@ async function togglePushNotifications() {
     // OFF -> ON: instant loading feedback before any async work.
     if (!state.config?.vapidPublicKey) return toast(t("pushNoConfig"));
     setPushLoading(enableBtn, "enablingNotifications");
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") { await refreshPushStatus(); return toast(t("pushDenied")); }
-    const reg2 = reg || await navigator.serviceWorker.register("/sw.js");
-    let sub = existingSub || await reg2.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg2.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(state.config.vapidPublicKey)
-      });
+    const result = await subscribeToPush();
+    if (result.ok) {
+      toast(t("pushEnabledToast"));
+    } else if (result.reason === "unsupported") {
+      toast(t("pushUnsupported"));
+    } else if (result.reason === "no-config") {
+      toast(t("pushNoConfig"));
+    } else if (result.reason === "error") {
+      toast(result.error?.message ? String(result.error.message) : t("pushDenied"));
+    } else {
+      toast(t("pushDenied"));
     }
-    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
-    toast(t("pushEnabledToast"));
     await refreshPushStatus();
   } catch (e) { toast(e.message); refreshPushStatus(); }
+}
+
+/* ---------- Onboarding (v1.0.5): Add to Home Screen -> mandatory notifications ---------- */
+let onboardingStep = 1;
+let onboardingBusy = false;
+let onboardingDismissed = false; // permission prompt was dismissed (not denied) in onboarding
+let onboardingFallback = false; // unsupported/failing browser: let the user continue with a warning
+let deferredInstallPrompt = null;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const btn = $("#onboardingInstallBtn");
+  if (btn && onboardingStep === 1) btn.hidden = false;
+});
+
+function onboardingDone() {
+  try { return localStorage.getItem(ONBOARDING_KEY) === "1"; } catch { return false; }
+}
+function markOnboardingDone() {
+  try { localStorage.setItem(ONBOARDING_KEY, "1"); } catch { /* private mode — popup will show again, harmless */ }
+}
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+    || window.navigator.standalone === true;
+}
+function updateOnboardingStepOf() {
+  const el = $("#onboardingStepOf");
+  if (el) el.textContent = t("onboardingStepOf", { current: onboardingStep, total: 2 });
+}
+function showOnboardingStep(n) {
+  onboardingStep = n === 2 ? 2 : 1;
+  const s1 = $("#onboardingStep1");
+  const s2 = $("#onboardingStep2");
+  if (s1) s1.hidden = onboardingStep !== 1;
+  if (s2) s2.hidden = onboardingStep !== 2;
+  updateOnboardingStepOf();
+  if (onboardingStep === 1) {
+    const note = $("#onboardingInstalledNote");
+    if (note) {
+      note.hidden = !isStandalone();
+      if (!note.hidden) note.textContent = t("onboardingAlreadyInstalled");
+    }
+    const installBtn = $("#onboardingInstallBtn");
+    if (installBtn) installBtn.hidden = !deferredInstallPrompt;
+  } else {
+    renderOnboardingStep2State();
+  }
+}
+function renderOnboardingStep2State() {
+  const modal = $("#onboardingModal");
+  if (!modal || modal.hidden) return;
+  const unsupported = !pushSupported();
+  const denied = typeof Notification !== "undefined" && Notification.permission === "denied";
+  const blocked = $("#onboardingBlocked");
+  const unsup = $("#onboardingUnsupported");
+  const fallback = $("#onboardingFallback");
+  const enableBtn = $("#onboardingEnableBtn");
+  const continueBtn = $("#onboardingContinueBtn");
+  const showFallback = !unsupported && onboardingFallback;
+  if (blocked) blocked.hidden = !(denied || onboardingDismissed);
+  if (unsup) unsup.hidden = !unsupported;
+  if (fallback) fallback.hidden = !showFallback;
+  if (enableBtn) enableBtn.hidden = unsupported;
+  if (continueBtn) continueBtn.hidden = !(unsupported || showFallback);
+}
+function maybeShowOnboarding() {
+  if (onboardingDone()) return false;
+  onboardingFallback = false;
+  onboardingDismissed = false;
+  showOnboardingStep(1);
+  openModal("#onboardingModal");
+  return true;
+}
+async function completeOnboarding(viaFallback) {
+  markOnboardingDone();
+  closeModal("#onboardingModal");
+  toast(viaFallback ? t("onboardingSkippedToast") : t("pushEnabledToast"));
+  await refreshPushStatus();
+  // Landing case: the user hadn't entered the app yet, so take them in now.
+  if ($("#view-app")?.hidden && $("#view-action")?.hidden) {
+    try { await enterApp(); } catch (e) { toast(e.message); }
+  }
+}
+async function handleOnboardingEnable() {
+  const enableBtn = $("#onboardingEnableBtn");
+  const retryBtn = $("#onboardingRetryBtn");
+  if (onboardingBusy) return;
+  onboardingBusy = true;
+  onboardingFallback = false;
+  if (enableBtn) setPushLoading(enableBtn, "enablingNotifications");
+  if (retryBtn) retryBtn.disabled = true;
+  try {
+    if (!token()) await ensureSession();
+    const result = await subscribeToPush();
+    if (result.ok) {
+      onboardingBusy = false;
+      await completeOnboarding(false);
+      return;
+    }
+    if (result.reason === "denied" || result.reason === "dismissed") {
+      // Blocking state: stay in the modal until notifications are actually on.
+      onboardingDismissed = result.reason === "dismissed";
+    } else {
+      // Unsupported desktop/testing browsers and other setup failures get a
+      // clear warning plus a Continue option instead of a dead end.
+      onboardingFallback = true;
+      onboardingDismissed = false;
+    }
+  } catch (e) {
+    onboardingFallback = true;
+    onboardingDismissed = false;
+  } finally {
+    onboardingBusy = false;
+    if (enableBtn) {
+      enableBtn.disabled = false;
+      enableBtn.textContent = t("enableNotifications");
+    }
+    if (retryBtn) retryBtn.disabled = false;
+    renderOnboardingStep2State();
+  }
+}
+// If the user enables notifications in browser/device settings and comes back,
+// finish onboarding automatically instead of forcing another tap.
+async function tryAutoCompleteOnboarding() {
+  const modal = $("#onboardingModal");
+  if (!modal || modal.hidden || onboardingStep !== 2 || onboardingBusy) return;
+  if (!pushSupported() || Notification.permission !== "granted") return;
+  onboardingBusy = true;
+  try {
+    if (!token()) await ensureSession();
+    const result = await subscribeToPush();
+    if (result.ok) {
+      onboardingBusy = false;
+      await completeOnboarding(false);
+    }
+  } catch { /* stay on the blocking modal; Retry remains available */ }
+  onboardingBusy = false;
+}
+
+/* ---------- Today's Streak Status (Reminders page "Sent today" button) ---------- */
+let todaySentBusy = false;
+function todayDateKey() {
+  const tz = state.user?.timezone || DEFAULTS.timezone;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(new Date());
+    const get = (p) => parts.find((x) => x.type === p)?.value || "";
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+function localSentFlagDate() {
+  try { return localStorage.getItem(SENT_TODAY_KEY) || ""; } catch { return ""; }
+}
+function setLocalSentFlag(dateKey) {
+  try { localStorage.setItem(SENT_TODAY_KEY, dateKey); } catch { /* private mode — server status still wins */ }
+}
+function renderTodayStreak() {
+  const btn = $("#todaySentBtn");
+  const hint = $("#todayStreakHint");
+  const badge = $("#todayStreakBadge");
+  const card = $("#todayStreakCard");
+  if (!btn || !hint) return;
+  const total = state.friends.length;
+  let done = state.todayStatus.done;
+  // Before the server status loads, trust today's local flag for instant paint;
+  // a mismatched flag (next day) resets to not-sent automatically.
+  if (!state.todayStatus.loaded && localSentFlagDate() === todayDateKey() && total > 0) done = total;
+  const allDone = total > 0 && done >= total;
+  btn.classList.toggle("is-done", allDone);
+  btn.classList.toggle("btn-success", !allDone);
+  if (card) card.classList.toggle("done", allDone);
+  if (badge) {
+    badge.hidden = !(total > 0 && state.todayStatus.loaded);
+    if (!badge.hidden) badge.textContent = t("todayStreakProgress", { done, total });
+  }
+  if (total === 0) {
+    btn.disabled = true;
+    btn.textContent = t("sentTodayBtn");
+    hint.textContent = t("todayStreakHintNone");
+  } else if (allDone) {
+    btn.disabled = true; // prevents spamming for the rest of today
+    btn.textContent = t("sentTodayDone");
+    hint.textContent = t("todayStreakHintDone");
+  } else {
+    btn.disabled = todaySentBusy;
+    btn.textContent = t("sentTodayBtn");
+    hint.textContent = t("todayStreakHintPending");
+  }
+}
+async function loadTodayStreakStatus() {
+  if (!token() || !state.friends.length) {
+    state.todayStatus = { done: 0, total: state.friends.length, loaded: false, completedIds: new Set() };
+    renderTodayStreak();
+    return;
+  }
+  const friends = [...state.friends];
+  renderTodayStreak(); // instant paint (local flag if already sent today)
+  try {
+    const results = await Promise.allSettled(
+      friends.map((f) => api(`/api/reminders/by-friend/${f.id}/today`))
+    );
+    const completedIds = new Set();
+    let allFulfilled = true;
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") { if (r.value?.completed) completedIds.add(friends[i].id); }
+      else allFulfilled = false;
+    });
+    let done = completedIds.size;
+    if (!allFulfilled && localSentFlagDate() === todayDateKey()) done = friends.length;
+    state.todayStatus = { done, total: friends.length, loaded: allFulfilled, completedIds };
+    if (done >= friends.length) setLocalSentFlag(todayDateKey());
+  } catch {
+    state.todayStatus = { done: 0, total: friends.length, loaded: false, completedIds: new Set() };
+  }
+  renderTodayStreak();
+}
+async function markAllStreaksSentToday() {
+  const btn = $("#todaySentBtn");
+  if (todaySentBusy || !state.friends.length) return;
+  if (state.todayStatus.loaded && state.todayStatus.done >= state.friends.length) return;
+  const pending = state.todayStatus.loaded
+    ? state.friends.filter((f) => !state.todayStatus.completedIds.has(f.id))
+    : [...state.friends];
+  if (!pending.length) return;
+  todaySentBusy = true;
+  if (btn) { btn.disabled = true; btn.textContent = t("loading"); }
+  try {
+    // Existing mark-sent route (same one the notification action page uses),
+    // once per pending friend: marks today's run complete so repeats stop.
+    const results = await Promise.allSettled(
+      pending.map((f) => api(`/api/reminders/by-friend/${f.id}/complete`, { method: "POST", body: JSON.stringify({}) }))
+    );
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) {
+      toast(failed[0].reason?.message || t("markedSent"));
+      todaySentBusy = false;
+      await loadTodayStreakStatus();
+      return;
+    }
+    setLocalSentFlag(todayDateKey());
+    state.todayStatus = {
+      done: state.friends.length,
+      total: state.friends.length,
+      loaded: true,
+      completedIds: new Set(state.friends.map((f) => f.id))
+    };
+    todaySentBusy = false;
+    renderTodayStreak(); // button flips to the green/pink "Sent today ✓" state
+    toast(t("markedSent"));
+    // Keep the notification action page in sync if it's open for a friend.
+    if (state.action?.friendId) {
+      $("#sentBtn").disabled = true;
+      $("#actionStatus").textContent = t("alreadySent");
+    }
+  } catch (e) {
+    todaySentBusy = false;
+    renderTodayStreak();
+    toast(e.message);
+  }
 }
 
 /* ---------- Action page ---------- */
@@ -948,10 +1327,38 @@ async function enterApp() {
 function bindEvents() {
   $("#startBtn").addEventListener("click", async () => {
     $("#startBtn").disabled = true;
-    try { await enterApp(); } catch (e) { toast(e.message); } finally { $("#startBtn").disabled = false; }
+    try {
+      await enterApp();
+      maybeShowOnboarding();
+    } catch (e) { toast(e.message); } finally { $("#startBtn").disabled = false; }
   });
 
-  $$(".nav-btn").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+  $$(".nav-btn").forEach((b) => b.addEventListener("click", () => {
+    showTab(b.dataset.tab);
+    if (b.dataset.tab === "messages") void loadTodayStreakStatus();
+  }));
+
+  /* Onboarding (v1.0.5) */
+  $("#onboardingNextBtn")?.addEventListener("click", () => showOnboardingStep(2));
+  $("#onboardingBackBtn")?.addEventListener("click", () => showOnboardingStep(1));
+  $("#onboardingEnableBtn")?.addEventListener("click", handleOnboardingEnable);
+  $("#onboardingRetryBtn")?.addEventListener("click", handleOnboardingEnable);
+  $("#onboardingContinueBtn")?.addEventListener("click", async () => { await completeOnboarding(true); });
+  $("#onboardingInstallBtn")?.addEventListener("click", async () => {
+    const prompt = deferredInstallPrompt;
+    if (!prompt) return;
+    deferredInstallPrompt = null;
+    $("#onboardingInstallBtn").hidden = true;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void tryAutoCompleteOnboarding();
+  });
+  window.addEventListener("focus", () => void tryAutoCompleteOnboarding());
+
+  /* Today's Streak Status */
+  $("#todaySentBtn")?.addEventListener("click", markAllStreaksSentToday);
 
   /* Language toggle + info popovers + generic modal closing */
   $$(".lang-btn").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.setlang)));
@@ -961,12 +1368,16 @@ function bindEvents() {
     openInfo(b.dataset.info);
   }));
   $$(".modal-backdrop").forEach((m) => m.addEventListener("click", (e) => {
+    if (m.id === "onboardingModal") return; // non-dismissible (v1.0.5 onboarding gate)
     if (e.target === m) closeModal(`#${m.id}`); // backdrop click
   }));
   $$("[data-close-modal]").forEach((b) => b.addEventListener("click", () => closeModal(`#${b.dataset.closeModal}`)));
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    $$(".modal-backdrop").forEach((m) => { if (!m.hidden) closeModal(`#${m.id}`); });
+    $$(".modal-backdrop").forEach((m) => {
+      if (m.id === "onboardingModal") return; // non-dismissible (v1.0.5 onboarding gate)
+      if (!m.hidden) closeModal(`#${m.id}`);
+    });
   });
   // Dirty tracking: any edit in a tracked form re-evaluates its save button.
   ["profileForm", "settingsForm", "templateForm", "inviteForm", "manualForm", "bulkForm"].forEach((id) => {
@@ -1147,6 +1558,7 @@ async function init() {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (cfg.themeColor && themeMeta) themeMeta.setAttribute("content", cfg.themeColor);
   $$("[data-app-name]").forEach((el) => { el.textContent = cfg.appName || el.textContent; });
+  if (cfg.version) $$(".app-version").forEach((el) => { el.textContent = `v${cfg.version}`; });
   if (cfg.tagline) document.querySelector('meta[name="description"]')?.setAttribute("content", cfg.tagline);
   applyI18n();
   renderSteps();
@@ -1166,6 +1578,18 @@ async function init() {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
+  // "Sent today" resets automatically at local midnight (user's timezone).
+  let lastTodayKey = todayDateKey();
+  setInterval(() => {
+    const nowKey = todayDateKey();
+    if (nowKey !== lastTodayKey) {
+      lastTodayKey = nowKey;
+      state.todayStatus = { done: 0, total: state.friends.length, loaded: false, completedIds: new Set() };
+      renderTodayStreak();
+      if (token()) void loadTodayStreakStatus();
+    }
+  }, 30 * 1000);
+
   // Deep links first: a notification action URL opens the action page,
   // and an invite link is handled by enterApp() below.
   const actionMatch = location.hash.match(/^#\/action\/([\w-]+)/);
@@ -1178,14 +1602,22 @@ async function init() {
   // landing page and go straight into the app (Profile tab, or the
   // invite flow inside enterApp when ?invite= is present).
   if (hasStarted() || token()) {
-    enterApp().catch((err) => {
-      toast(err.message);
-      showView("landing");
-    });
+    enterApp()
+      .then(() => maybeShowOnboarding())
+      .catch((err) => {
+        toast(err.message);
+        showView("landing");
+        maybeShowOnboarding();
+      });
     return;
   }
 
   showView("landing");
+  // New users get the v1.0.5 onboarding gate right away (Add to Home Screen
+  // -> mandatory notifications) over the landing page. Notification action
+  // deep links above are exempt so a tap from a push always lands.
+  maybeShowOnboarding();
+  void refreshPushStatus(); // Reminders toggle defaults to ON/prompted
 }
 
 document.addEventListener("DOMContentLoaded", init);

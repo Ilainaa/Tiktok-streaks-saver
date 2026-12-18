@@ -52,8 +52,8 @@ async function runDueReminders(now = new Date()) {
         const payload = {
           title: `${config.appName}: say hi to @${friend.tiktokUsername}`,
           body: `${body}\nTap to copy the message and open TikTok.`,
-          icon: "/icons/icon.svg",
-          badge: "/icons/icon.svg",
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
           url: actionPath,
           friendId: String(friend._id),
           tag: `streak-${friend._id}-${local.dateKey}`

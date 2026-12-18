@@ -142,6 +142,32 @@ body.modal-open { overflow: hidden; }
 .home-screen-body h4 { margin: 14px 0 6px; color: var(--pink-dark); font-size: 15px; }
 .home-screen-body ol { margin: 0; padding-left: 22px; color: var(--muted); line-height: 1.65; font-size: 14px; }
 
+/* Prompt state for the Notifications card: permission undecided / not yet
+   subscribed -> button is prominently pink ("ON/prompted") so setup is the
+   obvious next tap, while aria-pressed still reflects the real state. */
+.btn-push-prompt { background: var(--pink); border-color: var(--pink); color: #FFFFFF; box-shadow: 0 4px 14px rgba(236, 72, 153, 0.3); }
+.btn-push-prompt:hover { background: var(--pink-bright); }
+.btn-push-prompt:disabled { opacity: 1; cursor: default; }
+
+/* Today's Streak Status card (Reminders page) */
+.today-streak-card { border-color: var(--border); }
+.today-streak-card.done { border-color: var(--green); background: #F0FDF4; }
+.today-sent-btn { width: 100%; font-size: 17px; padding: 16px 18px; border-radius: 14px; }
+.today-sent-btn.is-done { background: var(--pink); border-color: var(--pink); color: #FFFFFF; box-shadow: 0 4px 14px rgba(236, 72, 153, 0.3); opacity: 1; cursor: default; }
+#todayStreakBadge { color: var(--pink-dark); font-weight: 700; align-self: center; }
+
+/* Onboarding modal (v1.0.5) — non-dismissible: no close button, backdrop and
+   Escape are ignored by app.js while it is open. */
+.onboarding-modal { text-align: left; }
+.onboarding-logo { width: 64px; height: 64px; margin: 0 auto 10px; }
+.onboarding-step-of { text-align: center; color: var(--pink-dark); font-weight: 800; font-size: 13px; letter-spacing: .04em; margin: 0 0 8px; }
+.onboarding-modal h3 { font-size: 22px; text-align: center; }
+.onboarding-actions { justify-content: space-between; margin-top: 18px; }
+.onboarding-next { flex: 1; }
+.onboarding-blocked { text-align: left; }
+.onboarding-blocked p { margin: 8px 0 12px; }
+.onboarding-installed { text-align: center; font-weight: 700; }
+
 /* Compact summary rows (Reminders page) */
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .row-between h3 { margin: 0; }

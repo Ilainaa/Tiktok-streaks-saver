@@ -7,6 +7,7 @@
  * app name anywhere else.
  */
 module.exports = {
+  version: "1.0.5",
   name: "Tiktok Streaks saver",
   tagline: "Never lose a TikTok streak again.",
   description:
@@ -21,8 +22,9 @@ module.exports = {
   },
   themeColor: "#EC4899",
   backgroundColor: "#FFF5F7",
-  // PWA / Add-to-Home-Screen icons — PNG renders of public/icons/icon.svg
-  // (pink flame). iOS uses /icon-180.png (see index.html apple-touch-icon).
+  // PWA / Add-to-Home-Screen icons — public/tiktok-icon.png (TikTok logo artwork)
+  // composited centered onto solid pink #EC4899 (see scripts/generate-icons.py).
+  // iOS uses /icon-180.png (see index.html apple-touch-icon).
   icons: [
     { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

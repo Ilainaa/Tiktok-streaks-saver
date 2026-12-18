@@ -9,6 +9,7 @@ function warnIfMissing(name, value) {
 
 module.exports = {
   // Public branding — single source of truth is config/app.config.js
+  appVersion: appConfig.version || "1.0.5",
   appName: appConfig.name,
   appTagline: appConfig.tagline,
   appDescription: appConfig.description,
