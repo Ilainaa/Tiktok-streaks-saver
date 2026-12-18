@@ -6,6 +6,7 @@ const config = require("../config");
 const User = require("../models/User");
 const { signToken, optionalAuth, requireAuth } = require("../middleware/auth");
 const { randomInviteCode, isValidTimezone, normalizeUsername } = require("../utils/helpers");
+const { ensureDefaultTemplate } = require("../services/seedTemplate");
 
 const router = express.Router();
 
@@ -42,6 +43,7 @@ router.post("/auth/guest", async (req, res, next) => {
       });
     }
     await ensureInviteCode(user);
+    await ensureDefaultTemplate(user._id);
     res.json({ token: signToken(user), user: user.toPublicJSON() });
   } catch (err) { next(err); }
 });
@@ -92,6 +94,7 @@ router.post("/auth/google", optionalAuth, async (req, res, next) => {
     }
     await user.save();
     await ensureInviteCode(user);
+    await ensureDefaultTemplate(user._id);
     res.json({ token: signToken(user), user: user.toPublicJSON(), linked });
   } catch (err) { next(err); }
 });

@@ -73,6 +73,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--pink-tint);
 .switch input:checked + span { background: var(--pink); }
 .switch input:checked + span::before { transform: translateX(20px); }
 .icon-btn { background: #FFFFFF; border: 1px solid var(--border); color: var(--pink-dark); border-radius: 10px; padding: 8px 10px; cursor: pointer; }
+.icon-btn:disabled { opacity: .45; cursor: not-allowed; }
+.tpl-actions { display: flex; gap: 8px; flex: none; }
 .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, .96); border-top: 1px solid var(--border-soft); box-shadow: 0 -4px 20px rgba(236, 72, 153, 0.08); z-index: 10; }
 .bottom-nav .nav-btn { flex: 1; background: transparent; border: 0; color: var(--muted); font-weight: 700; font-size: 15px; padding: 10px; border-radius: 12px; cursor: pointer; }

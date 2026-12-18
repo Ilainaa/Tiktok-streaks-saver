@@ -58,7 +58,8 @@ const I18N = {
     templateAssigned: "Template assigned.", friendAdded: "Friend added.",
     friendAddedInvite: "Friend added from invite.", friendAddedBack: "Friend added — and you were added back to them.",
     bulkAdded: "Added {added} friend(s)", bulkDuplicates: ", {count} already existed",
-    remindersTitle: "Messages & reminders", defaultTemplate: "Default Template", defaultBadge: "default",
+    remindersTitle: "Reminders", defaultTemplate: "Default Template", defaultBadge: "default",
+    reminderSettingsTitle: "Reminder Settings", cannotDeleteTemplate: "This template can't be deleted — make another template the default first.",
     noDefaultTemplate: "No default template yet", noDefaultTemplateHint: "Tap Edit to create your default message and set your reminder time.",
     edit: "Edit", editDefaultTemplate: "Edit Default Template", saveChanges: "Save changes",
     defaultSaved: "Default template and reminder settings saved.",
@@ -68,7 +69,7 @@ const I18N = {
     addTemplate: "+ Add Template", editTemplate: "Edit Template",
     noTemplates: "No templates yet — tap “+ Add Template” to create one. Until then a friendly default message is used.",
     templateName: "Template name", templateNamePh: "e.g. Funny one", messageLabel: "Message",
-    messagePh: "Hi! Just sending our daily streak", useAsDefault: "Use as default template",
+    messagePh: "Hi! Just sending our daily streak", useAsDefault: "Set as default",
     createTemplate: "Create template", saveTemplate: "Save template", cancelEdit: "Cancel edit",
     makeDefault: "Make default", delete: "Delete",
     deleteTplConfirm: "Delete this template? Friends using it fall back to your default.",
@@ -152,7 +153,8 @@ const I18N = {
     templateAssigned: "กำหนดเทมเพลตแล้ว", friendAdded: "เพิ่มเพื่อนแล้ว",
     friendAddedInvite: "เพิ่มเพื่อนจากรหัสเชิญแล้ว", friendAddedBack: "เพิ่มเพื่อนแล้ว — และเพิ่มคุณกลับให้พวกเขาแล้ว",
     bulkAdded: "เพิ่มเพื่อนแล้ว {added} รายการ", bulkDuplicates: ", ซ้ำอยู่แล้ว {count} รายการ",
-    remindersTitle: "ข้อความและการเตือน", defaultTemplate: "เทมเพลตเริ่มต้น", defaultBadge: "เริ่มต้น",
+    remindersTitle: "การแจ้งเตือน", defaultTemplate: "เทมเพลตเริ่มต้น", defaultBadge: "เริ่มต้น",
+    reminderSettingsTitle: "การตั้งค่าการเตือน", cannotDeleteTemplate: "ลบเทมเพลตนี้ไม่ได้ — ตั้งเทมเพลตอื่นเป็นค่าเริ่มต้นก่อน",
     noDefaultTemplate: "ยังไม่มีเทมเพลตเริ่มต้น", noDefaultTemplateHint: "แตะ แก้ไข เพื่อสร้างข้อความเริ่มต้นและตั้งเวลาเตือนของคุณ",
     edit: "แก้ไข", editDefaultTemplate: "แก้ไขเทมเพลตเริ่มต้น", saveChanges: "บันทึกการเปลี่ยนแปลง",
     defaultSaved: "บันทึกเทมเพลตเริ่มต้นและการตั้งค่าเตือนแล้ว",
@@ -162,7 +164,7 @@ const I18N = {
     addTemplate: "+ เพิ่มเทมเพลต", editTemplate: "แก้ไขเทมเพลต",
     noTemplates: "ยังไม่มีเทมเพลต — แตะ “+ เพิ่มเทมเพลต” เพื่อสร้าง ระหว่างนี้จะใช้ข้อความเริ่มต้น",
     templateName: "ชื่อเทมเพลต", templateNamePh: "เช่น แบบตลก", messageLabel: "ข้อความ",
-    messagePh: "สวัสดี! ส่งสตรีครายวันของเรา", useAsDefault: "ใช้เป็นเทมเพลตเริ่มต้น",
+    messagePh: "สวัสดี! ส่งสตรีครายวันของเรา", useAsDefault: "ตั้งเป็นเทมเพลตเริ่มต้น",
     createTemplate: "สร้างเทมเพลต", saveTemplate: "บันทึกเทมเพลต", cancelEdit: "ยกเลิกการแก้ไข",
     makeDefault: "ตั้งเป็นเริ่มต้น", delete: "ลบ",
     deleteTplConfirm: "ลบเทมเพลตนี้? เพื่อนที่ใช้เทมเพลตนี้จะกลับไปใช้ค่าเริ่มต้นของคุณ",
@@ -266,13 +268,6 @@ function updateGoogleStatusText() {
 function renderSummary() {
   const u = state.user;
   if (!u) return;
-  const tpl = state.templates.find((x) => x.isDefault);
-  const nameEl = $("#defaultTplName");
-  if (nameEl) nameEl.textContent = tpl ? tpl.name : t("noDefaultTemplate");
-  const bodyEl = $("#defaultTplBody");
-  if (bodyEl) bodyEl.textContent = tpl ? tpl.body : t("noDefaultTemplateHint");
-  const badge = $("#defaultTplBadge");
-  if (badge) badge.hidden = !tpl;
   const line = t("settingsSummaryLine", {
     time: u.reminderTime || DEFAULTS.reminderTime,
     every: u.repeatIntervalMinutes ?? DEFAULTS.repeatIntervalMinutes,
@@ -280,12 +275,11 @@ function renderSummary() {
     snooze: u.snoozeMinutes ?? DEFAULTS.snoozeMinutes,
     tz: u.timezone || DEFAULTS.timezone
   });
-  const a = $("#defaultReminderSummary"); if (a) a.textContent = line;
   const b = $("#settingsSummary"); if (b) b.textContent = line;
 }
 
 /* ---------- Dirty-state save buttons ---------- */
-const dirtyBaselines = { profile: null, settings: null, template: null, defaultEdit: null };
+const dirtyBaselines = { profile: null, settings: null, template: null };
 
 function setSaveEnabled(btn, enabled) {
   if (!btn) return;
@@ -363,23 +357,6 @@ function resetTemplateForm() {
   updateTemplateSaveLabel();
   refreshTemplateDirty();
 }
-function defaultEditValues() {
-  return {
-    name: $("#dfltTemplateName").value || "",
-    body: $("#dfltTemplateBody").value || "",
-    reminderTime: $("#dfltReminderTime").value || "",
-    repeatIntervalMinutes: $("#dfltInterval").value || "",
-    maxRepeats: $("#dfltMaxRepeats").value || "",
-    snoozeMinutes: $("#dfltSnooze").value || "",
-    timezone: $("#dfltTimezone").value || ""
-  };
-}
-function refreshDefaultEditDirty() {
-  const b = dirtyBaselines.defaultEdit;
-  const c = defaultEditValues();
-  const valid = c.name.trim() !== "" && c.body.trim() !== "" && validSettings(c);
-  setSaveEnabled($("#saveDefaultEditBtn"), !!b && valid && !sameValues(c, b));
-}
 function refreshAddFriendDirty() {
   setSaveEnabled($("#inviteAddBtn"), !!$("#inviteInput").value.trim());
   setSaveEnabled($("#manualAddBtn"), !!$("#manualUsername").value.trim());
@@ -389,7 +366,6 @@ function refreshAllDirty() {
   refreshProfileDirty();
   refreshSettingsDirty();
   refreshTemplateDirty();
-  refreshDefaultEditDirty();
   refreshAddFriendDirty();
 }
 
@@ -690,38 +666,43 @@ function closeAddFriendModal() {
 /* ---------- Templates ---------- */
 function renderTemplates() {
   const wrap = $("#templatesList");
-  if (!state.templates.length) {
-    wrap.innerHTML = `<p class="hint">${escapeHtml(t("noTemplates"))}</p>`;
+  if (!wrap) return;
+  // Default template first, then oldest first — same list style as Friends.
+  const sorted = [...state.templates].sort((a, b) =>
+    Number(b.isDefault) - Number(a.isDefault) || new Date(a.createdAt) - new Date(b.createdAt));
+  if (!sorted.length) {
+    wrap.innerHTML = `<div class="empty">${escapeHtml(t("noTemplates"))}</div>`;
     return;
   }
-  wrap.innerHTML = state.templates.map((t) => `
+  const onlyOne = sorted.length === 1;
+  wrap.innerHTML = sorted.map((tpl) => {
+    // The sole default (or the only remaining template) cannot be deleted
+    // until another template is made the default via its Edit modal.
+    const protectedTpl = onlyOne || tpl.isDefault;
+    return `
     <div class="card template-item">
       <div style="flex:1">
-        <strong>${escapeHtml(t.name)}</strong>${t.isDefault ? `<span class="badge">${escapeHtml(t("defaultBadge"))}</span>` : ""}
-        <p style="white-space:pre-wrap;margin:6px 0 0">${escapeHtml(t.body)}</p>
+        <strong>${escapeHtml(tpl.name)}</strong>${tpl.isDefault ? `<span class="badge">${escapeHtml(t("defaultBadge"))}</span>` : ""}
+        <p style="white-space:pre-wrap;margin:6px 0 0">${escapeHtml(tpl.body)}</p>
       </div>
-      <div>
-        <button class="icon-btn" data-edit-template="${t.id}" type="button">${escapeHtml(t("edit"))}</button>
-        ${t.isDefault ? "" : `<button class="icon-btn" data-default-template="${t.id}" type="button">${escapeHtml(t("makeDefault"))}</button>`}
-        <button class="icon-btn" data-delete-template="${t.id}" type="button">${escapeHtml(t("delete"))}</button>
+      <div class="tpl-actions">
+        <button class="icon-btn" data-edit-template="${tpl.id}" type="button">${escapeHtml(t("edit"))}</button>
+        <button class="icon-btn" data-delete-template="${tpl.id}" type="button" ${protectedTpl ? "disabled" : ""} ${protectedTpl ? `title="${escapeHtml(t("cannotDeleteTemplate"))}"` : ""}>${escapeHtml(t("delete"))}</button>
       </div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
   wrap.querySelectorAll("[data-edit-template]").forEach((b) => b.addEventListener("click", () => {
-    const t = state.templates.find((x) => x.id === b.dataset.editTemplate);
-    if (!t) return;
-    $("#templateEditId").value = t.id;
-    $("#templateName").value = t.name;
-    $("#templateBody").value = t.body;
-    $("#templateDefault").checked = t.isDefault;
+    const tpl = state.templates.find((x) => x.id === b.dataset.editTemplate);
+    if (!tpl) return;
+    $("#templateEditId").value = tpl.id;
+    $("#templateName").value = tpl.name;
+    $("#templateBody").value = tpl.body;
+    $("#templateDefault").checked = tpl.isDefault;
     $("#templateCancelEditBtn").hidden = false;
     dirtyBaselines.template = templateValues();
     updateTemplateSaveLabel();
     refreshTemplateDirty();
     openModal("#templateModal");
-  }));
-  wrap.querySelectorAll("[data-default-template]").forEach((b) => b.addEventListener("click", async () => {
-    try { await api(`/api/templates/${b.dataset.defaultTemplate}`, { method: "PATCH", body: JSON.stringify({ isDefault: true }) }); await loadTemplates(); }
-    catch (e) { toast(e.message); }
   }));
   wrap.querySelectorAll("[data-delete-template]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm(t("deleteTplConfirm"))) return;
@@ -838,21 +819,6 @@ async function enterApp() {
   }
 }
 
-function openDefaultEditModal() {
-  const tpl = state.templates.find((x) => x.isDefault);
-  const u = state.user || {};
-  $("#dfltTemplateName").value = tpl?.name || "";
-  $("#dfltTemplateBody").value = tpl?.body || "";
-  $("#dfltReminderTime").value = u.reminderTime || DEFAULTS.reminderTime;
-  $("#dfltInterval").value = u.repeatIntervalMinutes ?? DEFAULTS.repeatIntervalMinutes;
-  $("#dfltMaxRepeats").value = u.maxRepeats ?? DEFAULTS.maxRepeats;
-  $("#dfltSnooze").value = u.snoozeMinutes ?? DEFAULTS.snoozeMinutes;
-  $("#dfltTimezone").value = u.timezone || DEFAULTS.timezone;
-  dirtyBaselines.defaultEdit = defaultEditValues();
-  refreshDefaultEditDirty();
-  openModal("#defaultEditModal");
-}
-
 function bindEvents() {
   $("#startBtn").addEventListener("click", async () => {
     $("#startBtn").disabled = true;
@@ -877,7 +843,7 @@ function bindEvents() {
     $$(".modal-backdrop").forEach((m) => { if (!m.hidden) closeModal(`#${m.id}`); });
   });
   // Dirty tracking: any edit in a tracked form re-evaluates its save button.
-  ["profileForm", "settingsForm", "templateForm", "defaultEditForm", "inviteForm", "manualForm", "bulkForm"].forEach((id) => {
+  ["profileForm", "settingsForm", "templateForm", "inviteForm", "manualForm", "bulkForm"].forEach((id) => {
     const f = document.getElementById(id);
     f?.addEventListener("input", refreshAllDirty);
     f?.addEventListener("change", refreshAllDirty);
@@ -969,8 +935,6 @@ function bindEvents() {
     fillSettingsInputs(state.user); // reopening resets to saved values
     openModal("#settingsModal");
   });
-  $("#editDefaultBtn").addEventListener("click", openDefaultEditModal);
-
   $("#templateForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("#templateEditId").value;
@@ -1007,32 +971,6 @@ function bindEvents() {
       toast(t("settingsSaved"));
     } catch (err) { toast(err.message); }
   });
-  $("#defaultEditForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const c = defaultEditValues();
-    try {
-      const tpl = state.templates.find((x) => x.isDefault);
-      const tplPayload = { name: c.name.trim(), body: c.body.trim(), isDefault: true };
-      if (tpl) await api(`/api/templates/${tpl.id}`, { method: "PATCH", body: JSON.stringify(tplPayload) });
-      else await api("/api/templates", { method: "POST", body: JSON.stringify(tplPayload) });
-      const data = await api("/api/me", {
-        method: "PATCH",
-        body: JSON.stringify({
-          reminderTime: c.reminderTime,
-          repeatIntervalMinutes: Number(c.repeatIntervalMinutes),
-          maxRepeats: Number(c.maxRepeats),
-          snoozeMinutes: Number(c.snoozeMinutes),
-          timezone: c.timezone.trim() || DEFAULTS.timezone
-        })
-      });
-      state.user = data.user;
-      await loadTemplates();
-      renderProfile();
-      closeModal("#defaultEditModal");
-      toast(t("defaultSaved"));
-    } catch (err) { toast(err.message); }
-  });
-
   /* Push */
   $("#enablePushBtn").addEventListener("click", enablePush);
   $("#testPushBtn").addEventListener("click", async () => {

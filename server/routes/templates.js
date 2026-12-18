@@ -3,13 +3,18 @@ const express = require("express");
 const MessageTemplate = require("../models/MessageTemplate");
 const Friend = require("../models/Friend");
 const { requireAuth } = require("../middleware/auth");
+const { ensureDefaultTemplate } = require("../services/seedTemplate");
 
 const router = express.Router();
 router.use(requireAuth);
 
 router.get("/", async (req, res, next) => {
   try {
-    const templates = await MessageTemplate.find({ owner: req.user._id }).sort({ createdAt: 1 }).lean();
+    // Legacy users created before seeding existed get their default here.
+    await ensureDefaultTemplate(req.user._id);
+    const templates = await MessageTemplate.find({ owner: req.user._id })
+      .sort({ isDefault: -1, createdAt: 1 })
+      .lean();
     res.json({ templates: templates.map(toSafe) });
   } catch (err) { next(err); }
 });
@@ -47,8 +52,21 @@ router.patch("/:id", async (req, res, next) => {
 
 router.delete("/:id", async (req, res, next) => {
   try {
+    const existing = await MessageTemplate.findOne({ _id: req.params.id, owner: req.user._id }).select("_id isDefault").lean();
+    if (!existing) return res.status(404).json({ error: "Template not found." });
+    const total = await MessageTemplate.countDocuments({ owner: req.user._id });
+    if (total <= 1) {
+      return res.status(400).json({ error: "You need at least one template. Create another template before deleting this one." });
+    }
+    if (existing.isDefault) {
+      const anotherDefault = await MessageTemplate.exists({
+        owner: req.user._id, isDefault: true, _id: { $ne: existing._id }
+      });
+      if (!anotherDefault) {
+        return res.status(400).json({ error: "Make another template the default before deleting this one." });
+      }
+    }
     const template = await MessageTemplate.findOneAndDelete({ _id: req.params.id, owner: req.user._id });
-    if (!template) return res.status(404).json({ error: "Template not found." });
     await Friend.updateMany(
       { owner: req.user._id, messageTemplate: template._id },
       { $set: { messageTemplate: null } }
