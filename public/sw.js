@@ -1,6 +1,6 @@
 "use strict";
-const CACHE = "tiktok-streaks-saver-v6";
-const CORE = ["/", "/index.html", "/styles.css", "/app.js", "/icons/icon.svg", "/manifest.webmanifest"];
+const CACHE = "tiktok-streaks-saver-v8";
+const CORE = ["/", "/index.html", "/styles.css", "/app.js", "/icons/icon.svg", "/icon-180.png", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

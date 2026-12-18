@@ -8,8 +8,9 @@
   <meta name="description" content="Daily TikTok streak reminders — no TikTok login required." />
   <title>Tiktok Streaks saver</title>
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -38,7 +39,10 @@
   <div id="view-app" class="view" hidden>
     <header class="app-header">
       <span class="logo small" aria-hidden="true">TS</span>
-      <strong data-app-name>Tiktok Streaks saver</strong>
+      <div class="app-brand">
+        <strong data-app-name>Tiktok Streaks saver</strong>
+        <span class="app-version">v1.0.0</span>
+      </div>
       <span class="spacer"></span>
       <div class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="lang-btn active" data-setlang="en">EN</button>
@@ -130,6 +134,25 @@
           <button id="testPushBtn" class="btn btn-ghost is-clean" type="button" disabled data-i18n="sendTestPush">Send test push</button>
         </div>
       </div>
+
+      <details class="card home-screen-card">
+        <summary><span data-i18n="homeScreenTitle">How to add to Home Screen (for push notifications)</span></summary>
+        <div class="home-screen-body">
+          <h4 data-i18n="homeScreenIos">iOS (Safari)</h4>
+          <ol>
+            <li data-i18n="iosStep1">Open this page in Safari.</li>
+            <li data-i18n="iosStep2">Tap the Share icon.</li>
+            <li data-i18n="iosStep3">Tap “Add to Home Screen”, then “Add”.</li>
+            <li data-i18n="iosStep4">Open the app from the new Home Screen icon, then come back here and tap Enable notifications.</li>
+          </ol>
+          <h4 data-i18n="homeScreenAndroid">Android (Chrome)</h4>
+          <ol>
+            <li data-i18n="andStep1">Tap the three dots menu (⋮).</li>
+            <li data-i18n="andStep2">Tap “Add to Home screen” or “Install app”.</li>
+            <li data-i18n="andStep3">Open the app from your Home Screen, then tap Enable notifications.</li>
+          </ol>
+        </div>
+      </details>
     </section>
 
     <nav class="bottom-nav" aria-label="App">

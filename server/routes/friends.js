@@ -31,16 +31,49 @@ async function addFriend(owner, rawUsername, source) {
 router.get("/", async (req, res, next) => {
   try {
     const friends = await Friend.find({ owner: req.user._id }).sort({ createdAt: 1 }).lean();
+
+    // Resolve app-user friends (by linkedUser ref, or by handle match for
+    // manual adds predating that user's signup) to their current effective
+    // display name + avatar (custom picture or Google picture).
+    const linkedIds = [...new Set(friends.filter((f) => f.linkedUser).map((f) => String(f.linkedUser)))];
+    const unlinkedNames = [...new Set(friends.filter((f) => !f.linkedUser).map((f) => f.tiktokUsername))];
+    const byId = new Map();
+    const byUsername = new Map();
+    if (linkedIds.length || unlinkedNames.length) {
+      const users = await User.find({
+        $or: [{ _id: { $in: linkedIds } }, { tiktokUsername: { $in: unlinkedNames } }]
+      }).select("tiktokUsername customDisplayName googleDisplayName displayNameSource customProfilePictureUrl googleProfilePictureUrl profilePictureSource");
+      for (const u of users) {
+        const eff = u.getEffectiveProfile();
+        const entry = {
+          id: String(u._id),
+          displayName: eff.displayName || null,
+          avatarUrl: eff.avatarUrl || ""
+        };
+        byId.set(entry.id, entry);
+        if (u.tiktokUsername) byUsername.set(u.tiktokUsername, entry);
+      }
+    }
+
     res.json({
-      friends: friends.map((f) => ({
-        id: String(f._id),
-        tiktokUsername: f.tiktokUsername,
-        linkedUser: f.linkedUser ? String(f.linkedUser) : null,
-        source: f.source,
-        notificationsEnabled: f.notificationsEnabled,
-        messageTemplate: f.messageTemplate ? String(f.messageTemplate) : null,
-        createdAt: f.createdAt
-      }))
+      friends: friends.map((f) => {
+        const linked = (f.linkedUser && byId.get(String(f.linkedUser))) || byUsername.get(f.tiktokUsername) || null;
+        const linkedUserId = linked ? linked.id : f.linkedUser ? String(f.linkedUser) : null;
+        const avatarUrl = linked?.avatarUrl || "";
+        return {
+          id: String(f._id),
+          tiktokUsername: f.tiktokUsername,
+          linkedUser: linkedUserId,
+          friendUserId: linkedUserId,
+          displayName: linked?.displayName || null,
+          avatarUrl,
+          picture: avatarUrl,
+          source: f.source,
+          notificationsEnabled: f.notificationsEnabled,
+          messageTemplate: f.messageTemplate ? String(f.messageTemplate) : null,
+          createdAt: f.createdAt
+        };
+      })
     });
   } catch (err) { next(err); }
 });

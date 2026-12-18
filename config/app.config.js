@@ -20,5 +20,12 @@ module.exports = {
     defaultTimezoneNote: "Reminders respect your local timezone."
   },
   themeColor: "#EC4899",
-  backgroundColor: "#FFF5F7"
+  backgroundColor: "#FFF5F7",
+  // PWA / Add-to-Home-Screen icons — PNG renders of public/icons/icon.svg
+  // (pink flame). iOS uses /icon-180.png (see index.html apple-touch-icon).
+  icons: [
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+  ]
 };

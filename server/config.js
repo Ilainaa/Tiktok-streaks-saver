@@ -15,6 +15,7 @@ module.exports = {
   appSteps: appConfig.steps,
   themeColor: appConfig.themeColor,
   backgroundColor: appConfig.backgroundColor,
+  icons: appConfig.icons,
 
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || "development",

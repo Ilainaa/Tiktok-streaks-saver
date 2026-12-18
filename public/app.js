@@ -81,6 +81,15 @@ const I18N = {
     notificationsTitle: "Notifications on this device", enableNotifications: "Enable notifications", sendTestPush: "Send test push",
     pushUnsupported: "This browser doesn't support push notifications — open the installed app / a supporting browser to get reminders.",
     pushEnabled: "Notifications are enabled on this device.", notificationsOn: "Notifications on",
+    homeScreenTitle: "How to add to Home Screen (for push notifications)",
+    homeScreenIos: "iOS (Safari)",
+    iosStep1: "Open this page in Safari.", iosStep2: "Tap the Share icon.",
+    iosStep3: "Tap “Add to Home Screen”, then “Add”.",
+    iosStep4: "Open the app from the new Home Screen icon, then come back here and tap Enable notifications.",
+    homeScreenAndroid: "Android (Chrome)",
+    andStep1: "Tap the three dots menu (⋮).",
+    andStep2: "Tap “Add to Home screen” or “Install app”.",
+    andStep3: "Open the app from your Home Screen, then tap Enable notifications.",
     pushNotEnabled: "Not enabled yet on this device. Enable it to receive reminders even when the app is closed.",
     pushBlocked: "Notifications are blocked in browser settings for this site.",
     pushNoConfig: "Push isn't configured on the server (VAPID keys missing).",
@@ -176,6 +185,15 @@ const I18N = {
     notificationsTitle: "การแจ้งเตือนบนอุปกรณ์นี้", enableNotifications: "เปิดการแจ้งเตือน", sendTestPush: "ส่งทดสอบการแจ้งเตือน",
     pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบพุช — เปิดแอปที่ติดตั้งหรือเบราว์เซอร์ที่รองรับเพื่อรับการเตือน",
     pushEnabled: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว", notificationsOn: "เปิดการแจ้งเตือนอยู่",
+    homeScreenTitle: "วิธีเพิ่มลงหน้าจอโฮม (สำหรับการแจ้งเตือนแบบพุช)",
+    homeScreenIos: "iOS (Safari)",
+    iosStep1: "เปิดหน้านี้ใน Safari", iosStep2: "แตะไอคอนแชร์",
+    iosStep3: "แตะ “เพิ่มลงหน้าจอโฮม” แล้วแตะ “เพิ่ม”",
+    iosStep4: "เปิดแอปจากไอคอนใหม่บนหน้าจอโฮม แล้วกลับมาที่นี่เพื่อเปิดการแจ้งเตือน",
+    homeScreenAndroid: "Android (Chrome)",
+    andStep1: "แตะเมนูจุดสามจุด (⋮)",
+    andStep2: "แตะ “เพิ่มลงหน้าจอโฮม” หรือ “ติดตั้งแอป”",
+    andStep3: "เปิดแอปจากหน้าจอโฮม แล้วแตะเปิดการแจ้งเตือน",
     pushNotEnabled: "ยังไม่ได้เปิดบนอุปกรณ์นี้ เปิดเพื่อรับการเตือนแม้ปิดแอปอยู่",
     pushBlocked: "การแจ้งเตือนถูกบล็อกในการตั้งค่าเบราว์เซอร์สำหรับไซต์นี้",
     pushNoConfig: "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าพุช (ไม่มี VAPID keys)",
@@ -591,11 +609,23 @@ function renderFriends() {
   for (const f of state.friends) {
     const el = document.createElement("div");
     el.className = "card friend-item";
+    const avatarUrl = f.avatarUrl || f.picture || "";
+    const initial = String(f.displayName || f.tiktokUsername || "?").trim().charAt(0).toUpperCase() || "?";
+    const avatarHtml = avatarUrl
+      ? `<img class="friend-avatar" src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="friend-avatar friend-avatar-fallback" hidden aria-hidden="true">${escapeHtml(initial)}</span>`
+      : `<span class="friend-avatar friend-avatar-fallback" aria-hidden="true">${escapeHtml(initial)}</span>`;
+    const showName = f.displayName && f.displayName.toLowerCase() !== String(f.tiktokUsername || "").toLowerCase();
     el.innerHTML = `
-      <div style="flex:1">
-        <strong>@${escapeHtml(f.tiktokUsername)}</strong>
-        <span class="badge">${f.source}</span>
-        ${f.linkedUser ? `<span class="badge">${escapeHtml(t("usesApp"))}</span>` : ""}
+      <div class="friend-main">
+        <div class="friend-head">
+          ${avatarHtml}
+          <div class="friend-id">
+            ${showName ? `<div class="friend-name">${escapeHtml(f.displayName)}</div>` : ""}
+            <div><strong>@${escapeHtml(f.tiktokUsername)}</strong>
+            <span class="badge">${f.source}</span>
+            ${f.linkedUser ? `<span class="badge">${escapeHtml(t("usesApp"))}</span>` : ""}</div>
+          </div>
+        </div>
         <label style="margin:4px 0 0">${escapeHtml(t("messageTemplateLabel"))}
           <select data-template-for="${f.id}">${templateOptions(f.messageTemplate)}</select>
         </label>

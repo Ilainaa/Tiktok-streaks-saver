@@ -49,6 +49,15 @@ function pick(source, custom, google) {
   return custom || google || "";
 }
 
+/** Currently effective (custom-or-Google) display name + avatar URL. */
+userSchema.methods.getEffectiveProfile = function () {
+  return {
+    displayName: pick(this.displayNameSource, this.customDisplayName, this.googleDisplayName) || "",
+    avatarUrl:
+      pick(this.profilePictureSource, this.customProfilePictureUrl, this.googleProfilePictureUrl) || ""
+  };
+};
+
 userSchema.methods.toPublicJSON = function () {
   const u = this;
   return {

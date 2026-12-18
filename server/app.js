@@ -56,10 +56,7 @@ app.get("/manifest.webmanifest", (req, res) => {
     display: "standalone",
     background_color: config.backgroundColor,
     theme_color: config.themeColor,
-    icons: [
-      { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" }
-    ]
+    icons: config.icons
   });
 });
 
