@@ -1,0 +1,30 @@
+{
+  "name": "tiktok-streaks-saver",
+  "version": "1.0.0",
+  "description": "Tiktok Streaks saver - guest-first PWA that reminds you to send your daily TikTok streak messages. No TikTok password, cookies, or Developer API.",
+  "private": true,
+  "type": "commonjs",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "check": "node --check server/server.js && node --check public/app.js && node --check public/sw.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "google-auth-library": "^10.3.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.17.0",
+    "multer": "^2.0.1",
+    "qrcode": "^1.5.4",
+    "web-push": "^3.6.7"
+  },
+  "optionalDependencies": {
+    "mongodb-memory-server": "^10.2.0"
+  }
+}

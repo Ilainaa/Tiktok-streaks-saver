@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#EC4899" />
+  <meta name="color-scheme" content="light" />
+  <meta name="description" content="Daily TikTok streak reminders — no TikTok login required." />
+  <title>Tiktok Streaks saver</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 1. LANDING -->
+  <main id="view-landing" class="view">
+    <div class="landing-lang">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-setlang="en">EN</button>
+        <button type="button" class="lang-btn" data-setlang="th">ไทย</button>
+      </div>
+    </div>
+    <div class="landing-hero">
+      <div class="logo" aria-hidden="true">TS</div>
+      <h1 data-app-name>Tiktok Streaks saver</h1>
+      <p id="landingDescription" class="lead">Never lose a daily streak.</p>
+      <div id="inviteBanner" class="banner" hidden></div>
+      <ol id="stepsList" class="steps"></ol>
+      <button id="startBtn" class="btn btn-primary btn-large" type="button" data-i18n="start">Start</button>
+      <p class="hint" data-i18n-html="startHint">Starts instantly with a guest account on this device — no password, no TikTok login.<br/>Clearing browser data removes the guest account; link Google in your profile to sync across devices.</p>
+    </div>
+  </main>
+
+  <!-- APP SHELL -->
+  <div id="view-app" class="view" hidden>
+    <header class="app-header">
+      <span class="logo small" aria-hidden="true">TS</span>
+      <strong data-app-name>Tiktok Streaks saver</strong>
+      <span class="spacer"></span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-setlang="en">EN</button>
+        <button type="button" class="lang-btn" data-setlang="th">ไทย</button>
+      </div>
+    </header>
+
+    <!-- 2. PROFILE -->
+    <section id="tab-profile" class="tab-panel">
+      <h2 data-i18n="profile">Profile</h2>
+      <div class="card profile-card">
+        <div class="avatar-wrap">
+          <button id="avatarPickerBtn" class="avatar-picker" type="button" data-i18n-aria="changePicture" aria-label="Change profile picture" title="Tap to change your profile picture">
+            <img id="profileAvatar" alt="Profile picture" hidden />
+            <span id="avatarFallback" class="avatar-fallback" aria-hidden="true">?</span>
+            <span class="avatar-edit-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </span>
+          </button>
+          <input id="pfPicture" type="file" accept="image/*" hidden />
+          <p class="hint avatar-hint" data-i18n="tapAvatar">Tap your avatar to change your picture</p>
+        </div>
+        <form id="profileForm">
+          <label><span data-i18n="displayName">Display name</span><button type="button" class="info-btn" data-info="displayName" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+            <input id="pfDisplayName" type="text" maxlength="80" placeholder="Your name" autocomplete="name" />
+          </label>
+          <label><span data-i18n="tiktokUsername">TikTok @username</span><button type="button" class="info-btn" data-info="tiktokUsername" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+            <span class="input-prefix"><span>@</span><input id="pfTiktok" type="text" maxlength="40" placeholder="username" autocomplete="off" /></span>
+          </label>
+          <button id="saveProfileBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="saveProfile">Save profile</button>
+        </form>
+        <div id="googleProfileBox" hidden>
+          <p class="hint" id="googleProfileHint"></p>
+          <div class="row">
+            <button id="revertNameBtn" class="btn btn-ghost" type="button" hidden>Use my custom name again</button>
+            <button id="revertPictureBtn" class="btn btn-ghost" type="button" hidden>Use my custom picture again</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="syncTitle">Sync across devices</h3>
+        <p class="hint" data-i18n="syncHint">Link Google once and your guest account (friends, templates, settings) follows you. Your manually entered TikTok @username is never overwritten by Google.</p>
+        <div id="googleBtn"></div>
+        <p id="googleStatus" class="hint"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="yourInvite">Your invite</h3>
+        <p class="hint" data-i18n="inviteHint">Share your code, link, or QR code — friends can use it to add you (and automatically add you back).</p>
+        <p><span data-i18n="codeLabel">Code</span>: <strong id="inviteCode">—</strong></p>
+        <label><span data-i18n="inviteLinkLabel">Invite link</span>
+          <span class="row"><input id="inviteLink" type="text" readonly /><button id="copyInviteBtn" class="btn btn-secondary" type="button" data-i18n="copyLink">Copy link</button></span>
+        </label>
+        <img id="inviteQr" class="qr" alt="Invite QR code" hidden />
+      </div>
+    </section>
+
+    <!-- 3. FRIENDS -->
+    <section id="tab-friends" class="tab-panel" hidden>
+      <div class="section-head">
+        <h2 data-i18n="friends">Friends</h2>
+        <button id="openAddFriendBtn" class="btn btn-primary" type="button" data-i18n="addFriend">+ Add Friend</button>
+      </div>
+      <div id="friendsList"></div>
+    </section>
+
+    <!-- 4. MESSAGES & REMINDERS -->
+    <section id="tab-messages" class="tab-panel" hidden>
+      <h2 data-i18n="remindersTitle">Messages &amp; reminders</h2>
+
+      <div class="card" id="defaultSummaryCard">
+        <div class="row-between">
+          <h3 data-i18n="defaultTemplate">Default Template</h3>
+          <button id="editDefaultBtn" class="btn btn-secondary" type="button" data-i18n="edit">Edit</button>
+        </div>
+        <p style="margin:4px 0"><strong id="defaultTplName">—</strong> <span class="badge" id="defaultTplBadge" data-i18n="defaultBadge">default</span></p>
+        <blockquote id="defaultTplBody" class="message-box" style="margin-bottom:8px"></blockquote>
+        <p class="hint" id="defaultReminderSummary" style="margin:0"></p>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h3 data-i18n="templatesTitle">Message templates</h3>
+          <button id="openTemplateModalBtn" class="btn btn-primary" type="button" data-i18n="addTemplate">+ Add Template</button>
+        </div>
+        <p class="hint" data-i18n="templatesHint">Create as many as you like, set a default, and assign a specific template to a friend on the Friends tab.</p>
+        <div id="templatesList"></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h3 data-i18n="dailyReminder">Daily reminder</h3>
+          <button id="openSettingsModalBtn" class="btn btn-secondary" type="button" data-i18n="editReminderSettings">Edit Reminder Settings</button>
+        </div>
+        <p class="hint" id="settingsSummary" style="margin:0"></p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="notificationsTitle">Notifications on this device</h3>
+        <p class="hint" id="pushStatus">Not enabled yet on this device.</p>
+        <div class="row">
+          <button id="enablePushBtn" class="btn btn-secondary" type="button" data-i18n="enableNotifications">Enable notifications</button>
+          <button id="testPushBtn" class="btn btn-ghost" type="button" data-i18n="sendTestPush">Send test push</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="bottom-nav" aria-label="App">
+      <button type="button" data-tab="friends" class="nav-btn" data-i18n="navFriends">Friends</button>
+      <button type="button" data-tab="messages" class="nav-btn" data-i18n="navReminders">Reminders</button>
+      <button type="button" data-tab="profile" class="nav-btn active" data-i18n="navProfile">Profile</button>
+    </nav>
+  </div>
+
+  <!-- 5. NOTIFICATION ACTION -->
+  <main id="view-action" class="view" hidden>
+    <div class="landing-hero">
+      <h1 data-i18n="actionTitle">Streak reminder</h1>
+      <p class="lead"><span data-i18n="sayHiTo">Say hi to</span> <strong id="actionUsername">@friend</strong></p>
+      <div class="card left">
+        <p class="hint" id="actionTemplateName"></p>
+        <blockquote id="actionMessage" class="message-box"></blockquote>
+        <div class="row">
+          <button id="copyOpenBtn" class="btn btn-primary" type="button" data-i18n="copyOpenTiktok">Copy Message + Open TikTok</button>
+          <button id="sentBtn" class="btn btn-success" type="button" data-i18n="sent">Sent</button>
+          <button id="snoozeBtn" class="btn btn-secondary" type="button" data-i18n="snooze">Snooze</button>
+        </div>
+        <p id="actionStatus" class="hint"></p>
+        <button id="actionBackBtn" class="btn btn-ghost" type="button" data-i18n="backToApp">Back to app</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ADD FRIEND MODAL -->
+  <div id="addFriendModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addFriendTitle">
+      <div class="modal-head">
+        <h3 id="addFriendTitle" data-i18n="addFriendTitle">Add Friend</h3>
+        <button id="closeAddFriendBtn" class="icon-btn modal-close" type="button" data-close-modal="addFriendModal" data-i18n-aria="close" aria-label="Close">×</button>
+      </div>
+      <div class="segmented" role="tablist" aria-label="Add friend methods">
+        <button type="button" class="seg-btn active" data-add-tab="invite" role="tab" aria-selected="true" data-i18n="inviteCodeLink">Invite Code / Link</button>
+        <button type="button" class="seg-btn" data-add-tab="manual" role="tab" aria-selected="false" data-i18n="manualTab">Manual @username</button>
+        <button type="button" class="seg-btn" data-add-tab="bulk" role="tab" aria-selected="false" data-i18n="bulkAdd">Bulk Add</button>
+      </div>
+
+      <div data-add-panel="invite" role="tabpanel">
+        <form id="inviteForm">
+          <label><span data-i18n="inviteCodeLink">Invite code or link</span>
+            <input id="inviteInput" type="text" data-i18n-ph="inviteCodePh" placeholder="ABCD2345 or paste a whole invite link" />
+          </label>
+          <label class="check"><input id="addBackCheckbox" type="checkbox" /> <span data-i18n="addBack">Automatically add them back too</span></label>
+          <button id="inviteAddBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="addFromInvite">Add from invite</button>
+        </form>
+      </div>
+
+      <div data-add-panel="manual" role="tabpanel" hidden>
+        <p class="hint" data-i18n="forFriendsNotUsing">For friends who don't use the app. We'll just remind you about them.</p>
+        <form id="manualForm">
+          <label><span data-i18n="tiktokUsername">TikTok @username</span>
+            <span class="input-prefix"><span>@</span><input id="manualUsername" type="text" placeholder="username" /></span>
+          </label>
+          <button id="manualAddBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="addFriendBtn">Add friend</button>
+        </form>
+      </div>
+
+      <div data-add-panel="bulk" role="tabpanel" hidden>
+        <p class="hint" data-i18n="bulkHint">Paste many @usernames — one per line, or separated by commas/spaces.</p>
+        <form id="bulkForm">
+          <label><span data-i18n="manyUsernames">Many @usernames</span>
+            <textarea id="bulkText" rows="5" data-i18n-ph="bulkPh" placeholder="@alice&#10;@bob&#10;@charlie"></textarea>
+          </label>
+          <button id="bulkAddBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="addAll">Add all</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATE MODAL -->
+  <div id="templateModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+      <div class="modal-head">
+        <h3 id="templateModalTitle">Add Template</h3>
+        <button class="icon-btn modal-close" type="button" data-close-modal="templateModal" data-i18n-aria="close" aria-label="Close">×</button>
+      </div>
+      <form id="templateForm">
+        <input id="templateEditId" type="hidden" />
+        <label><span data-i18n="templateName">Template name</span><button type="button" class="info-btn" data-info="templateName" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="templateName" type="text" maxlength="80" data-i18n-ph="templateNamePh" placeholder="e.g. Funny one" /></label>
+        <label><span data-i18n="messageLabel">Message</span><button type="button" class="info-btn" data-info="message" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <textarea id="templateBody" rows="3" maxlength="2000" data-i18n-ph="messagePh" placeholder="Hi! Just sending our daily streak"></textarea></label>
+        <label class="check"><input id="templateDefault" type="checkbox" /> <span data-i18n="useAsDefault">Use as default template</span></label>
+        <div class="row">
+          <button id="templateSaveBtn" class="btn btn-primary is-clean" type="submit" disabled>Create template</button>
+          <button id="templateCancelEditBtn" class="btn btn-ghost" type="button" hidden data-i18n="cancelEdit">Cancel edit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- REMINDER SETTINGS MODAL -->
+  <div id="settingsModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-head">
+        <h3 id="settingsModalTitle" data-i18n="editReminderSettings">Edit Reminder Settings</h3>
+        <button class="icon-btn modal-close" type="button" data-close-modal="settingsModal" data-i18n-aria="close" aria-label="Close">×</button>
+      </div>
+      <form id="settingsForm">
+        <label><span data-i18n="reminderTime">Reminder time</span><button type="button" class="info-btn" data-info="reminderTime" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="setReminderTime" type="time" value="23:00" />
+        </label>
+        <label><span data-i18n="repeatEvery">Repeat every (minutes)</span><button type="button" class="info-btn" data-info="repeatEvery" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="setInterval" type="number" min="1" max="1440" value="2" />
+        </label>
+        <label><span data-i18n="maxRepeats">Max repeats per day</span><button type="button" class="info-btn" data-info="maxRepeats" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="setMaxRepeats" type="number" min="1" max="500" value="15" />
+        </label>
+        <label><span data-i18n="snoozeFor">Snooze for (minutes)</span><button type="button" class="info-btn" data-info="snooze" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="setSnooze" type="number" min="1" max="1440" value="10" />
+        </label>
+        <label><span data-i18n="timezone">Timezone (IANA, e.g. Asia/Bangkok)</span><button type="button" class="info-btn" data-info="timezone" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="setTimezone" type="text" value="Asia/Bangkok" />
+        </label>
+        <button id="saveSettingsBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="saveReminderSettings">Save reminder settings</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DEFAULT TEMPLATE + REMINDER TIME MODAL -->
+  <div id="defaultEditModal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="defaultEditTitle">
+      <div class="modal-head">
+        <h3 id="defaultEditTitle" data-i18n="editDefaultTemplate">Edit Default Template</h3>
+        <button class="icon-btn modal-close" type="button" data-close-modal="defaultEditModal" data-i18n-aria="close" aria-label="Close">×</button>
+      </div>
+      <form id="defaultEditForm">
+        <label><span data-i18n="templateName">Template name</span><button type="button" class="info-btn" data-info="templateName" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltTemplateName" type="text" maxlength="80" data-i18n-ph="templateNamePh" placeholder="e.g. Funny one" /></label>
+        <label><span data-i18n="messageLabel">Message</span><button type="button" class="info-btn" data-info="message" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <textarea id="dfltTemplateBody" rows="3" maxlength="2000" data-i18n-ph="messagePh" placeholder="Hi! Just sending our daily streak"></textarea></label>
+        <label><span data-i18n="reminderTime">Reminder time</span><button type="button" class="info-btn" data-info="reminderTime" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltReminderTime" type="time" value="23:00" />
+        </label>
+        <label><span data-i18n="repeatEvery">Repeat every (minutes)</span><button type="button" class="info-btn" data-info="repeatEvery" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltInterval" type="number" min="1" max="1440" value="2" />
+        </label>
+        <label><span data-i18n="maxRepeats">Max repeats per day</span><button type="button" class="info-btn" data-info="maxRepeats" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltMaxRepeats" type="number" min="1" max="500" value="15" />
+        </label>
+        <label><span data-i18n="snoozeFor">Snooze for (minutes)</span><button type="button" class="info-btn" data-info="snooze" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltSnooze" type="number" min="1" max="1440" value="10" />
+        </label>
+        <label><span data-i18n="timezone">Timezone (IANA, e.g. Asia/Bangkok)</span><button type="button" class="info-btn" data-info="timezone" data-i18n-aria="infoAbout" aria-label="About this field">i</button>
+          <input id="dfltTimezone" type="text" value="Asia/Bangkok" />
+        </label>
+        <button id="saveDefaultEditBtn" class="btn btn-primary is-clean" type="submit" disabled data-i18n="saveChanges">Save changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- INFO POPOVER MODAL -->
+  <div id="infoModal" class="modal-backdrop" hidden>
+    <div class="modal info-modal" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <div class="modal-head">
+        <h3 id="infoTitle"></h3>
+        <button class="icon-btn modal-close" type="button" data-close-modal="infoModal" data-i18n-aria="close" aria-label="Close">×</button>
+      </div>
+      <p id="infoBody" class="info-body"></p>
+    </div>
+  </div>
+
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <script src="/app.js"></script>
+</body>
+</html>

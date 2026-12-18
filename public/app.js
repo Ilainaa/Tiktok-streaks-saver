@@ -1,0 +1,1101 @@
+"use strict";
+/* Tiktok Streaks saver frontend — vanilla JS SPA (no build step).
+   Guest-first: a device id in localStorage creates the guest account.
+   Clearing browser data loses that guest account unless Google is linked. */
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => [...document.querySelectorAll(sel)];
+
+const state = {
+  config: null,
+  user: null,
+  friends: [],
+  templates: [],
+  action: null // { friendId, data }
+};
+
+const TOKEN_KEY = "tss_token";
+const GUEST_KEY = "tss_guest_id";
+const INVITE_KEY = "tss_pending_invite";
+const LANG_KEY = "tss_lang";
+const DEFAULTS = { reminderTime: "23:00", repeatIntervalMinutes: 2, maxRepeats: 15, snoozeMinutes: 10, timezone: "Asia/Bangkok" };
+
+const I18N = {
+  en: {
+    appDescription: "A friendly reminder app for your daily TikTok streaks. Add your friends, pick a message for each of them, and get a nudge at your chosen time until you press Sent. No TikTok login, no password, no cookies — you just copy the message into TikTok yourself.",
+    step1Title: "Set up profile", step1Text: "Add your display name, TikTok @username and a picture.",
+    step2Title: "Add friends", step2Text: "By invite code or link, one @username, or paste many at once.",
+    step3Title: "Set reminder times", step3Text: "Pick a daily time, message templates, and repeat interval.",
+    start: "Start",
+    startHint: "Starts instantly with a guest account on this device — no password, no TikTok login.<br/>Clearing browser data removes the guest account; link Google in your profile to sync across devices.",
+    inviteBanner: "You were invited by a friend — tap Start and we'll fill in their invite code for you.",
+    profile: "Profile", displayName: "Display name", yourName: "Your name", tiktokUsername: "TikTok @username",
+    tapAvatar: "Tap your avatar to change your picture", changePicture: "Change profile picture",
+    saveProfile: "Save profile", useCustomName: "Use my custom name again", useGoogleName: "Use my Google name",
+    useCustomPicture: "Use my custom picture again", useGooglePicture: "Use my Google picture",
+    syncTitle: "Sync across devices",
+    syncHint: "Link Google once and your guest account (friends, templates, settings) follows you. Your manually entered TikTok @username is never overwritten by Google.",
+    googleNotConfigured: "Google login isn't configured on this server yet (set GOOGLE_CLIENT_ID — see README / .env.example). Everything else works as a guest.",
+    googleLinked: "Google is linked to this account.", googleLinkHint: "Guests: linking Google keeps this same account and syncs it across devices.",
+    googleLinkedToast: "Google linked — this account now syncs across devices.", welcomeBack: "Welcome back!",
+    loginWithGoogle: "Login with Google",
+    googleProfileHintGeneric: "Your name and picture may come from Google. Your custom values are kept — use the buttons to switch between them. Tap your avatar to upload a new picture anytime. Your TikTok @username is never changed by Google.",
+    yourInvite: "Your invite",
+    inviteHint: "Share your code, link, or QR code — friends can use it to add you (and automatically add you back).",
+    codeLabel: "Code", inviteLinkLabel: "Invite link", copyLink: "Copy link", inviteCopied: "Invite link copied.",
+    friends: "Friends", addFriend: "+ Add Friend", addFriendTitle: "Add Friend",
+    inviteCodeLink: "Invite Code / Link", inviteCodePh: "ABCD2345 or paste a whole invite link",
+    addBack: "Automatically add them back too", addFromInvite: "Add from invite",
+    manualTab: "Manual @username", addFriendBtn: "Add friend",
+    forFriendsNotUsing: "For friends who don't use the app. We'll just remind you about them.",
+    bulkAdd: "Bulk Add", bulkHint: "Paste many @usernames — one per line, or separated by commas/spaces.",
+    manyUsernames: "Many @usernames", bulkPh: "@alice\n@bob\n@charlie", addAll: "Add all",
+    noFriends: "No friends yet. Tap “+ Add Friend” to add one by invite, a single @username, or a bulk paste.",
+    usesApp: "uses the app", messageTemplateLabel: "Message template", defaultOption: "Default template",
+    notificationsForFriend: "Notifications for this friend", removeFriend: "Remove @{username}",
+    removeFriendConfirm: "Remove this friend?", notifOn: "Notifications on for this friend.", notifOff: "Notifications muted for this friend.",
+    templateAssigned: "Template assigned.", friendAdded: "Friend added.",
+    friendAddedInvite: "Friend added from invite.", friendAddedBack: "Friend added — and you were added back to them.",
+    bulkAdded: "Added {added} friend(s)", bulkDuplicates: ", {count} already existed",
+    remindersTitle: "Messages & reminders", defaultTemplate: "Default Template", defaultBadge: "default",
+    noDefaultTemplate: "No default template yet", noDefaultTemplateHint: "Tap Edit to create your default message and set your reminder time.",
+    edit: "Edit", editDefaultTemplate: "Edit Default Template", saveChanges: "Save changes",
+    defaultSaved: "Default template and reminder settings saved.",
+    settingsSummaryLine: "Reminder at {time} · every {every} min · up to {max} repeats/day · snooze {snooze} min · {tz}",
+    templatesTitle: "Message templates",
+    templatesHint: "Create as many as you like, set a default, and assign a specific template to a friend on the Friends tab.",
+    addTemplate: "+ Add Template", editTemplate: "Edit Template",
+    noTemplates: "No templates yet — tap “+ Add Template” to create one. Until then a friendly default message is used.",
+    templateName: "Template name", templateNamePh: "e.g. Funny one", messageLabel: "Message",
+    messagePh: "Hi! Just sending our daily streak", useAsDefault: "Use as default template",
+    createTemplate: "Create template", saveTemplate: "Save template", cancelEdit: "Cancel edit",
+    makeDefault: "Make default", delete: "Delete",
+    deleteTplConfirm: "Delete this template? Friends using it fall back to your default.",
+    templateSaved: "Template saved.",
+    dailyReminder: "Daily reminder", editReminderSettings: "Edit Reminder Settings",
+    reminderTime: "Reminder time", repeatEvery: "Repeat every (minutes)", maxRepeats: "Max repeats per day",
+    snoozeFor: "Snooze for (minutes)", timezone: "Timezone (IANA, e.g. Asia/Bangkok)",
+    saveReminderSettings: "Save reminder settings", settingsSaved: "Reminder settings saved. Daily reminders use your timezone.",
+    notificationsTitle: "Notifications on this device", enableNotifications: "Enable notifications", sendTestPush: "Send test push",
+    pushUnsupported: "This browser doesn't support push notifications — open the installed app / a supporting browser to get reminders.",
+    pushEnabled: "Notifications are enabled on this device.",
+    pushNotEnabled: "Not enabled yet on this device. Enable it to receive reminders even when the app is closed.",
+    pushBlocked: "Notifications are blocked in browser settings for this site.",
+    pushNoConfig: "Push isn't configured on the server (VAPID keys missing).",
+    pushDenied: "Permission denied — enable notifications in browser settings.",
+    pushEnabledToast: "Notifications enabled on this device.",
+    testSent: "Test push sent.", testNoSub: "No push subscription on this account yet — tap “Enable notifications” first.",
+    navProfile: "Profile", navFriends: "Friends", navReminders: "Reminders",
+    actionTitle: "Streak reminder", sayHiTo: "Say hi to", copyOpenTiktok: "Copy Message + Open TikTok",
+    sent: "Sent", snooze: "Snooze", backToApp: "Back to app", loading: "Loading…",
+    actionTemplateLabel: "Template: {name}", usingDefaultMessage: "Using your default message",
+    alreadySent: "Already marked as sent for today. Nice work!",
+    snoozedUntil: "Snoozed until {time}.", markedSent: "Marked as sent for today.", snoozedToast: "Snoozed.",
+    copyOk: "Message copied — paste it into TikTok.",
+    copyFail: "Couldn't copy automatically — long-press the message to copy it, then paste into TikTok.",
+    profileSaved: "Profile saved.", profileSwitched: "Profile switched.", pictureUpdated: "Profile picture updated.",
+    inviteFilled: "Invite code filled in — review it and tap “Add from invite”.",
+    close: "Close", infoAbout: "About this field",
+    info_displayName_title: "Display name",
+    info_displayName_body: "This is the name shown in your profile and invite. It does not affect your TikTok account. Change it anytime, then tap Save profile (the button turns pink when you have unsaved changes).",
+    info_tiktokUsername_title: "TikTok @username",
+    info_tiktokUsername_body: "Enter your own TikTok handle — typing it with or without @ is fine. We never ask for your TikTok password, and Google login never overwrites this. Friends can use it to find and add you.",
+    info_reminderTime_title: "Reminder time",
+    info_reminderTime_body: "The time of day (in your timezone below) when we first remind you to send that day's streak messages. Default: 23:00.",
+    info_repeatEvery_title: "Repeat every (minutes)",
+    info_repeatEvery_body: "If you haven't pressed Sent, we'll remind you again after this many minutes. Default: every 2 minutes.",
+    info_maxRepeats_title: "Max repeats per day",
+    info_maxRepeats_body: "The maximum number of reminders per friend per day, so you aren't notified all night. Default: 15. Pressing Sent stops repeats for that day.",
+    info_snooze_title: "Snooze for (minutes)",
+    info_snooze_body: "How long pressing Snooze waits before reminding you again. Default: 10 minutes.",
+    info_timezone_title: "Timezone",
+    info_timezone_body: "Reminders use this timezone, in IANA format (e.g. Asia/Bangkok, Asia/Kolkata, UTC). Default: Asia/Bangkok. Change it if your local timezone is different or you travel.",
+    info_templateName_title: "Template name",
+    info_templateName_body: "A short label so you can recognise this message in lists, e.g. “Funny one”. Only you see it.",
+    info_message_title: "Message",
+    info_message_body: "The text shown when this reminder fires. When you tap “Copy Message + Open TikTok”, we copy it so you can paste it into TikTok yourself — we never send messages for you."
+  },
+  th: {
+    appDescription: "แอปเตือนความจำสำหรับสตรีค TikTok รายวันของคุณ เพิ่มเพื่อน เลือกข้อความสำหรับแต่ละคน แล้วรับการเตือนในเวลาที่กำหนดจนกว่าจะกด “ส่งแล้ว” ไม่ต้องล็อกอิน TikTok ไม่ต้องใช้รหัสผ่านหรือคุกกี้ — คุณแค่คัดลอกข้อความไปวางใน TikTok เอง",
+    step1Title: "ตั้งค่าโปรไฟล์", step1Text: "เพิ่มชื่อที่แสดง @username บน TikTok และรูปภาพของคุณ",
+    step2Title: "เพิ่มเพื่อน", step2Text: "ด้วยรหัสเชิญหรือลิงก์ @username เดียว หรือวางหลายรายการพร้อมกัน",
+    step3Title: "ตั้งเวลาเตือน", step3Text: "เลือกเวลาเตือนรายวัน เทมเพลตข้อความ และช่วงเวลาการเตือนซ้ำ",
+    start: "เริ่มต้น",
+    startHint: "เริ่มใช้ได้ทันทีด้วยบัญชีผู้เยี่ยมชมบนอุปกรณ์นี้ — ไม่ต้องใช้รหัสผ่าน ไม่ต้องล็อกอิน TikTok<br/>หากล้างข้อมูลเบราว์เซอร์ บัญชีผู้เยี่ยมชมจะหายไป ผูกบัญชี Google ในโปรไฟล์เพื่อซิงค์ข้ามอุปกรณ์",
+    inviteBanner: "เพื่อนเชิญคุณแล้ว — แตะ เริ่มต้น แล้วเราจะกรอกรหัสเชิญให้อัตโนมัติ",
+    profile: "โปรไฟล์", displayName: "ชื่อที่แสดง", yourName: "ชื่อของคุณ", tiktokUsername: "TikTok @username",
+    tapAvatar: "แตะรูปโปรไฟล์เพื่อเปลี่ยนรูปภาพ", changePicture: "เปลี่ยนรูปโปรไฟล์",
+    saveProfile: "บันทึกโปรไฟล์", useCustomName: "กลับไปใช้ชื่อที่กำหนดเอง", useGoogleName: "ใช้ชื่อจาก Google",
+    useCustomPicture: "กลับไปใช้รูปที่กำหนดเอง", useGooglePicture: "ใช้รูปจาก Google",
+    syncTitle: "ซิงค์ข้ามอุปกรณ์",
+    syncHint: "ผูกบัญชี Google ครั้งเดียว บัญชีผู้เยี่ยมชม (เพื่อน เทมเพลต การตั้งค่า) จะตามคุณไปทุกอุปกรณ์ @username บน TikTok ที่คุณกรอกเองจะไม่ถูก Google เขียนทับเด็ดขาด",
+    googleNotConfigured: "ยังไม่ได้ตั้งค่าเข้าสู่ระบบด้วย Google บนเซิร์ฟเวอร์นี้ (ตั้ง GOOGLE_CLIENT_ID — ดู README / .env.example) ฟีเจอร์อื่นใช้แบบผู้เยี่ยมชมได้ตามปกติ",
+    googleLinked: "ผูกบัญชี Google กับบัญชีนี้แล้ว", googleLinkHint: "สำหรับผู้เยี่ยมชม: การผูก Google จะใช้บัญชีเดิมและซิงค์ข้ามอุปกรณ์",
+    googleLinkedToast: "ผูกบัญชี Google แล้ว — บัญชีนี้จะซิงค์ข้ามอุปกรณ์", welcomeBack: "ยินดีต้อนรับกลับ!",
+    loginWithGoogle: "เข้าสู่ระบบด้วย Google",
+    googleProfileHintGeneric: "ชื่อและรูปของคุณอาจมาจาก Google ค่าที่คุณกำหนดเองจะถูกเก็บไว้ — ใช้ปุ่มด้านล่างเพื่อสลับไปมา แตะรูปโปรไฟล์เพื่ออัปโหลดรูปใหม่ได้ทุกเมื่อ @username บน TikTok ของคุณจะไม่ถูกเปลี่ยนโดย Google เด็ดขาด",
+    yourInvite: "รหัสเชิญของคุณ",
+    inviteHint: "แชร์รหัส ลิงก์ หรือ QR code ของคุณ เพื่อนจะใช้เพิ่มคุณได้ (และเพิ่มคุณกลับอัตโนมัติได้)",
+    codeLabel: "รหัส", inviteLinkLabel: "ลิงก์เชิญ", copyLink: "คัดลอกลิงก์", inviteCopied: "คัดลอกลิงก์เชิญแล้ว",
+    friends: "เพื่อน", addFriend: "+ เพิ่มเพื่อน", addFriendTitle: "เพิ่มเพื่อน",
+    inviteCodeLink: "รหัส / ลิงก์เชิญ", inviteCodePh: "ABCD2345 หรือวางลิงก์เชิญทั้งลิงก์",
+    addBack: "เพิ่มพวกเขากลับให้อัตโนมัติด้วย", addFromInvite: "เพิ่มจากรหัสเชิญ",
+    manualTab: "กรอก @username เอง", addFriendBtn: "เพิ่มเพื่อน",
+    forFriendsNotUsing: "สำหรับเพื่อนที่ไม่ได้ใช้แอป เราจะเตือนคุณแทนพวกเขา",
+    bulkAdd: "เพิ่มหลายรายการ", bulkHint: "วาง @username หลายรายการ — บรรทัดละรายการ หรือคั่นด้วยเครื่องหมายจุลภาค/ช่องว่าง",
+    manyUsernames: "@username หลายรายการ", bulkPh: "@alice\n@bob\n@charlie", addAll: "เพิ่มทั้งหมด",
+    noFriends: "ยังไม่มีเพื่อน แตะ “+ เพิ่มเพื่อน” เพื่อเพิ่มด้วยรหัสเชิญ @username เดียว หรือวางหลายรายการ",
+    usesApp: "ใช้แอปนี้อยู่", messageTemplateLabel: "เทมเพลตข้อความ", defaultOption: "เทมเพลตเริ่มต้น",
+    notificationsForFriend: "การแจ้งเตือนสำหรับเพื่อนคนนี้", removeFriend: "ลบ @{username}",
+    removeFriendConfirm: "ลบเพื่อนคนนี้?", notifOn: "เปิดการแจ้งเตือนให้เพื่อนคนนี้แล้ว", notifOff: "ปิดเสียงแจ้งเตือนสำหรับเพื่อนคนนี้แล้ว",
+    templateAssigned: "กำหนดเทมเพลตแล้ว", friendAdded: "เพิ่มเพื่อนแล้ว",
+    friendAddedInvite: "เพิ่มเพื่อนจากรหัสเชิญแล้ว", friendAddedBack: "เพิ่มเพื่อนแล้ว — และเพิ่มคุณกลับให้พวกเขาแล้ว",
+    bulkAdded: "เพิ่มเพื่อนแล้ว {added} รายการ", bulkDuplicates: ", ซ้ำอยู่แล้ว {count} รายการ",
+    remindersTitle: "ข้อความและการเตือน", defaultTemplate: "เทมเพลตเริ่มต้น", defaultBadge: "เริ่มต้น",
+    noDefaultTemplate: "ยังไม่มีเทมเพลตเริ่มต้น", noDefaultTemplateHint: "แตะ แก้ไข เพื่อสร้างข้อความเริ่มต้นและตั้งเวลาเตือนของคุณ",
+    edit: "แก้ไข", editDefaultTemplate: "แก้ไขเทมเพลตเริ่มต้น", saveChanges: "บันทึกการเปลี่ยนแปลง",
+    defaultSaved: "บันทึกเทมเพลตเริ่มต้นและการตั้งค่าเตือนแล้ว",
+    settingsSummaryLine: "เตือนเวลา {time} · ทุก {every} นาที · สูงสุด {max} ครั้ง/วัน · พักเตือน {snooze} นาที · {tz}",
+    templatesTitle: "เทมเพลตข้อความ",
+    templatesHint: "สร้างได้หลายแบบ ตั้งค่าเริ่มต้น และกำหนดเทมเพลตเฉพาะให้เพื่อนแต่ละคนได้ที่แท็บเพื่อน",
+    addTemplate: "+ เพิ่มเทมเพลต", editTemplate: "แก้ไขเทมเพลต",
+    noTemplates: "ยังไม่มีเทมเพลต — แตะ “+ เพิ่มเทมเพลต” เพื่อสร้าง ระหว่างนี้จะใช้ข้อความเริ่มต้น",
+    templateName: "ชื่อเทมเพลต", templateNamePh: "เช่น แบบตลก", messageLabel: "ข้อความ",
+    messagePh: "สวัสดี! ส่งสตรีครายวันของเรา", useAsDefault: "ใช้เป็นเทมเพลตเริ่มต้น",
+    createTemplate: "สร้างเทมเพลต", saveTemplate: "บันทึกเทมเพลต", cancelEdit: "ยกเลิกการแก้ไข",
+    makeDefault: "ตั้งเป็นเริ่มต้น", delete: "ลบ",
+    deleteTplConfirm: "ลบเทมเพลตนี้? เพื่อนที่ใช้เทมเพลตนี้จะกลับไปใช้ค่าเริ่มต้นของคุณ",
+    templateSaved: "บันทึกเทมเพลตแล้ว",
+    dailyReminder: "การเตือนรายวัน", editReminderSettings: "แก้ไขการตั้งค่าเตือน",
+    reminderTime: "เวลาเตือน", repeatEvery: "เตือนซ้ำทุก (นาที)", maxRepeats: "จำนวนครั้งสูงสุดต่อวัน",
+    snoozeFor: "พักเตือน (นาที)", timezone: "เขตเวลา (IANA เช่น Asia/Bangkok)",
+    saveReminderSettings: "บันทึกการตั้งค่าเตือน", settingsSaved: "บันทึกการตั้งค่าเตือนแล้ว การเตือนรายวันใช้เขตเวลาของคุณ",
+    notificationsTitle: "การแจ้งเตือนบนอุปกรณ์นี้", enableNotifications: "เปิดการแจ้งเตือน", sendTestPush: "ส่งทดสอบการแจ้งเตือน",
+    pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบพุช — เปิดแอปที่ติดตั้งหรือเบราว์เซอร์ที่รองรับเพื่อรับการเตือน",
+    pushEnabled: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+    pushNotEnabled: "ยังไม่ได้เปิดบนอุปกรณ์นี้ เปิดเพื่อรับการเตือนแม้ปิดแอปอยู่",
+    pushBlocked: "การแจ้งเตือนถูกบล็อกในการตั้งค่าเบราว์เซอร์สำหรับไซต์นี้",
+    pushNoConfig: "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าพุช (ไม่มี VAPID keys)",
+    pushDenied: "ถูกปฏิเสธสิทธิ์ — เปิดการแจ้งเตือนในการตั้งค่าเบราว์เซอร์",
+    pushEnabledToast: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+    testSent: "ส่งทดสอบการแจ้งเตือนแล้ว", testNoSub: "ยังไม่มีการสมัครพุชในบัญชีนี้ — แตะ “เปิดการแจ้งเตือน” ก่อน",
+    navProfile: "โปรไฟล์", navFriends: "เพื่อน", navReminders: "การเตือน",
+    actionTitle: "การเตือนสตรีค", sayHiTo: "ทักทาย", copyOpenTiktok: "คัดลอกข้อความ + เปิด TikTok",
+    sent: "ส่งแล้ว", snooze: "พักเตือน", backToApp: "กลับไปแอป", loading: "กำลังโหลด…",
+    actionTemplateLabel: "เทมเพลต: {name}", usingDefaultMessage: "ใช้ข้อความเริ่มต้นของคุณ",
+    alreadySent: "ทำเครื่องหมายว่าส่งแล้ววันนี้เรียบร้อย!",
+    snoozedUntil: "พักเตือนจนถึง {time}", markedSent: "ทำเครื่องหมายว่าส่งแล้ววันนี้", snoozedToast: "พักเตือนแล้ว",
+    copyOk: "คัดลอกข้อความแล้ว — นำไปวางใน TikTok",
+    copyFail: "คัดลอกอัตโนมัติไม่ได้ — กดข้อความค้างเพื่อคัดลอก แล้วนำไปวางใน TikTok",
+    profileSaved: "บันทึกโปรไฟล์แล้ว", profileSwitched: "สลับโปรไฟล์แล้ว", pictureUpdated: "อัปเดตรูปโปรไฟล์แล้ว",
+    inviteFilled: "กรอกรหัสเชิญให้แล้ว — ตรวจสอบแล้วแตะ “เพิ่มจากรหัสเชิญ”",
+    close: "ปิด", infoAbout: "เกี่ยวกับช่องนี้",
+    info_displayName_title: "ชื่อที่แสดง",
+    info_displayName_body: "ชื่อนี้จะแสดงในโปรไฟล์และรหัสเชิญของคุณ ไม่กระทบกับบัญชี TikTok เปลี่ยนได้ตลอดเวลา แล้วแตะบันทึกโปรไฟล์ (ปุ่มจะกลายเป็นสีชมพูเมื่อมีการแก้ไขที่ยังไม่บันทึก)",
+    info_tiktokUsername_title: "TikTok @username",
+    info_tiktokUsername_body: "กรอกชื่อผู้ใช้ TikTok ของคุณ ใส่หรือไม่ใส่ @ ก็ได้ เราไม่เคยขอรหัสผ่าน TikTok และการเข้าสู่ระบบด้วย Google จะไม่เขียนทับค่านี้ เพื่อนจะใช้ค่านี้ค้นหาและเพิ่มคุณได้",
+    info_reminderTime_title: "เวลาเตือน",
+    info_reminderTime_body: "เวลาในแต่ละวัน (ตามเขตเวลาด้านล่าง) ที่เราเริ่มเตือนให้ส่งข้อความสตรีคของวันนั้น ค่าเริ่มต้น: 23:00",
+    info_repeatEvery_title: "เตือนซ้ำทุก (นาที)",
+    info_repeatEvery_body: "หากยังไม่ได้กด “ส่งแล้ว” เราจะเตือนอีกครั้งหลังผ่านจำนวนนาทีนี้ ค่าเริ่มต้น: ทุก 2 นาที",
+    info_maxRepeats_title: "จำนวนครั้งสูงสุดต่อวัน",
+    info_maxRepeats_body: "จำนวนการเตือนสูงสุดต่อเพื่อนต่อวัน เพื่อไม่ให้แจ้งเตือนรบกวนทั้งคืน ค่าเริ่มต้น: 15 ครั้ง การกด “ส่งแล้ว” จะหยุดการเตือนซ้ำของวันนั้น",
+    info_snooze_title: "พักเตือน (นาที)",
+    info_snooze_body: "ระยะเวลารอก่อนเตือนอีกครั้งเมื่อกดพักเตือน ค่าเริ่มต้น: 10 นาที",
+    info_timezone_title: "เขตเวลา",
+    info_timezone_body: "การเตือนใช้เขตเวลานี้ในรูปแบบ IANA (เช่น Asia/Bangkok, Asia/Kolkata, UTC) ค่าเริ่มต้น: Asia/Bangkok เปลี่ยนได้หากเขตเวลาของคุณต่างออกไปหรือเดินทาง",
+    info_templateName_title: "ชื่อเทมเพลต",
+    info_templateName_body: "ป้ายสั้น ๆ เพื่อให้จำข้อความนี้ในรายการได้ เช่น “แบบตลก” เห็นเฉพาะคุณ",
+    info_message_title: "ข้อความ",
+    info_message_body: "ข้อความที่จะแสดงเมื่อการเตือนนี้ทำงาน เมื่อแตะ “คัดลอกข้อความ + เปิด TikTok” เราจะคัดลอกให้คุณนำไปวางใน TikTok เอง — เราไม่เคยส่งข้อความแทนคุณ"
+  }
+};
+
+let currentLang = localStorage.getItem(LANG_KEY) === "th" ? "th" : "en";
+
+function t(key, vars = {}) {
+  let s = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+  for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+  return s;
+}
+
+function applyI18n() {
+  document.documentElement.lang = currentLang;
+  $$("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $$("[data-i18n-html]").forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $$("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  $$("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+  $$(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.setlang === currentLang));
+}
+
+function setLang(lang) {
+  if (!["en", "th"].includes(lang)) return;
+  currentLang = lang;
+  localStorage.setItem(LANG_KEY, lang);
+  applyI18n();
+  renderSteps();
+  renderProfile();
+  renderFriends();
+  renderTemplates();
+  refreshPushStatus();
+  updateGoogleStatusText();
+  updateTemplateSaveLabel();
+  refreshAllDirty();
+}
+
+function renderSteps() {
+  const list = $("#stepsList");
+  if (!list) return;
+  const cfg = state.config || {};
+  const steps = currentLang === "th" || !cfg.steps?.length
+    ? [1, 2, 3].map((i) => ({ title: t(`step${i}Title`), text: t(`step${i}Text`) }))
+    : cfg.steps;
+  list.innerHTML = steps.map((s) => `<li><strong>${escapeHtml(s.title)}</strong><span>${escapeHtml(s.text)}</span></li>`).join("");
+  const desc = $("#landingDescription");
+  if (desc) desc.textContent = currentLang === "th" ? t("appDescription") : (cfg.description || t("appDescription"));
+}
+
+function updateGoogleStatusText() {
+  const s = $("#googleStatus");
+  if (!s) return;
+  if (!state.config?.googleClientId) s.textContent = t("googleNotConfigured");
+  else s.textContent = state.user?.hasGoogle ? t("googleLinked") : t("googleLinkHint");
+}
+
+function renderSummary() {
+  const u = state.user;
+  if (!u) return;
+  const tpl = state.templates.find((x) => x.isDefault);
+  const nameEl = $("#defaultTplName");
+  if (nameEl) nameEl.textContent = tpl ? tpl.name : t("noDefaultTemplate");
+  const bodyEl = $("#defaultTplBody");
+  if (bodyEl) bodyEl.textContent = tpl ? tpl.body : t("noDefaultTemplateHint");
+  const badge = $("#defaultTplBadge");
+  if (badge) badge.hidden = !tpl;
+  const line = t("settingsSummaryLine", {
+    time: u.reminderTime || DEFAULTS.reminderTime,
+    every: u.repeatIntervalMinutes ?? DEFAULTS.repeatIntervalMinutes,
+    max: u.maxRepeats ?? DEFAULTS.maxRepeats,
+    snooze: u.snoozeMinutes ?? DEFAULTS.snoozeMinutes,
+    tz: u.timezone || DEFAULTS.timezone
+  });
+  const a = $("#defaultReminderSummary"); if (a) a.textContent = line;
+  const b = $("#settingsSummary"); if (b) b.textContent = line;
+}
+
+/* ---------- Dirty-state save buttons ---------- */
+const dirtyBaselines = { profile: null, settings: null, template: null, defaultEdit: null };
+
+function setSaveEnabled(btn, enabled) {
+  if (!btn) return;
+  btn.disabled = !enabled;
+  btn.classList.toggle("is-clean", !enabled);
+}
+function sameValues(a, b) {
+  return !!a && !!b && Object.keys(b).every((k) => String(a[k] ?? "") === String(b[k] ?? ""));
+}
+function validSettings(v) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(v.reminderTime || "")
+    && Number(v.repeatIntervalMinutes) >= 1 && Number(v.maxRepeats) >= 1
+    && Number(v.snoozeMinutes) >= 1 && String(v.timezone || "").trim() !== "";
+}
+function profileValues() {
+  return { displayName: $("#pfDisplayName").value || "", tiktokUsername: $("#pfTiktok").value || "" };
+}
+function refreshProfileDirty() {
+  const b = dirtyBaselines.profile;
+  setSaveEnabled($("#saveProfileBtn"), !!b && !sameValues(profileValues(), b));
+}
+function settingsValues() {
+  return {
+    reminderTime: $("#setReminderTime").value || "",
+    repeatIntervalMinutes: $("#setInterval").value || "",
+    maxRepeats: $("#setMaxRepeats").value || "",
+    snoozeMinutes: $("#setSnooze").value || "",
+    timezone: $("#setTimezone").value || ""
+  };
+}
+function fillSettingsInputs(u) {
+  if (!u) return;
+  $("#setReminderTime").value = u.reminderTime || DEFAULTS.reminderTime;
+  $("#setInterval").value = u.repeatIntervalMinutes ?? DEFAULTS.repeatIntervalMinutes;
+  $("#setMaxRepeats").value = u.maxRepeats ?? DEFAULTS.maxRepeats;
+  $("#setSnooze").value = u.snoozeMinutes ?? DEFAULTS.snoozeMinutes;
+  $("#setTimezone").value = u.timezone || DEFAULTS.timezone;
+  dirtyBaselines.settings = settingsValues();
+  refreshSettingsDirty();
+}
+function refreshSettingsDirty() {
+  const b = dirtyBaselines.settings;
+  const c = settingsValues();
+  setSaveEnabled($("#saveSettingsBtn"), !!b && validSettings(c) && !sameValues(c, b));
+}
+function templateValues() {
+  return {
+    editId: $("#templateEditId").value || "",
+    name: $("#templateName").value || "",
+    body: $("#templateBody").value || "",
+    isDefault: $("#templateDefault").checked
+  };
+}
+function refreshTemplateDirty() {
+  const c = templateValues();
+  const b = dirtyBaselines.template;
+  const valid = c.name.trim() !== "" && c.body.trim() !== "";
+  const dirty = c.editId ? !sameValues(c, b) : true;
+  setSaveEnabled($("#templateSaveBtn"), valid && !!b && dirty);
+}
+function updateTemplateSaveLabel() {
+  const editing = !!$("#templateEditId")?.value;
+  const btn = $("#templateSaveBtn");
+  if (btn) btn.textContent = editing ? t("saveTemplate") : t("createTemplate");
+  const title = $("#templateModalTitle");
+  if (title) title.textContent = editing ? t("editTemplate") : t("addTemplate");
+}
+function resetTemplateForm() {
+  const f = $("#templateForm");
+  if (!f) return;
+  f.reset();
+  $("#templateEditId").value = "";
+  $("#templateCancelEditBtn").hidden = true;
+  dirtyBaselines.template = templateValues();
+  updateTemplateSaveLabel();
+  refreshTemplateDirty();
+}
+function defaultEditValues() {
+  return {
+    name: $("#dfltTemplateName").value || "",
+    body: $("#dfltTemplateBody").value || "",
+    reminderTime: $("#dfltReminderTime").value || "",
+    repeatIntervalMinutes: $("#dfltInterval").value || "",
+    maxRepeats: $("#dfltMaxRepeats").value || "",
+    snoozeMinutes: $("#dfltSnooze").value || "",
+    timezone: $("#dfltTimezone").value || ""
+  };
+}
+function refreshDefaultEditDirty() {
+  const b = dirtyBaselines.defaultEdit;
+  const c = defaultEditValues();
+  const valid = c.name.trim() !== "" && c.body.trim() !== "" && validSettings(c);
+  setSaveEnabled($("#saveDefaultEditBtn"), !!b && valid && !sameValues(c, b));
+}
+function refreshAddFriendDirty() {
+  setSaveEnabled($("#inviteAddBtn"), !!$("#inviteInput").value.trim());
+  setSaveEnabled($("#manualAddBtn"), !!$("#manualUsername").value.trim());
+  setSaveEnabled($("#bulkAddBtn"), !!$("#bulkText").value.trim());
+}
+function refreshAllDirty() {
+  refreshProfileDirty();
+  refreshSettingsDirty();
+  refreshTemplateDirty();
+  refreshDefaultEditDirty();
+  refreshAddFriendDirty();
+}
+
+/* ---------- Generic modals + info popover ---------- */
+function openModal(sel) {
+  const m = $(sel);
+  if (!m) return;
+  m.hidden = false;
+  document.body.classList.add("modal-open");
+  m.querySelector("input, textarea")?.focus();
+}
+function closeModal(sel) {
+  const m = $(sel);
+  if (m) m.hidden = true;
+  if (!$$(".modal-backdrop").some((x) => !x.hidden)) document.body.classList.remove("modal-open");
+}
+function openInfo(key) {
+  const title = $("#infoTitle");
+  const body = $("#infoBody");
+  if (title) title.textContent = t(`info_${key}_title`);
+  if (body) body.textContent = t(`info_${key}_body`);
+  openModal("#infoModal");
+}
+
+function toast(msg, ms = 3200) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+function token() { return localStorage.getItem(TOKEN_KEY) || ""; }
+function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(opts.headers || {}) };
+  if (token()) headers.Authorization = `Bearer ${token()}`;
+  const res = await fetch(path, { ...opts, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+/* ---------- Views / routing ---------- */
+function showView(name) {
+  $("#view-landing").hidden = name !== "landing";
+  $("#view-app").hidden = name !== "app";
+  $("#view-action").hidden = name !== "action";
+  window.scrollTo({ top: 0 });
+}
+function showTab(tab) {
+  ["profile", "friends", "messages"].forEach((t) => { $(`#tab-${t}`).hidden = t !== tab; });
+  $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+}
+
+/* ---------- Auth ---------- */
+function getGuestId() {
+  let id = localStorage.getItem(GUEST_KEY);
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    localStorage.setItem(GUEST_KEY, id);
+  }
+  return id;
+}
+
+async function ensureSession() {
+  if (token()) {
+    try {
+      const { user } = await api("/api/me");
+      state.user = user;
+      return user;
+    } catch { setToken(""); }
+  }
+  const data = await api("/api/auth/guest", {
+    method: "POST",
+    body: JSON.stringify({ guestId: getGuestId(), timezone: DEFAULTS.timezone })
+  });
+  setToken(data.token);
+  state.user = data.user;
+  return data.user;
+}
+
+async function handleGoogleCredential(response) {
+  try {
+    const data = await api("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ credential: response.credential, timezone: DEFAULTS.timezone })
+    });
+    setToken(data.token);
+    state.user = data.user;
+    toast(data.linked ? t("googleLinkedToast") : t("welcomeBack"));
+    await refreshAll();
+  } catch (err) { toast(err.message); }
+}
+
+function initGoogle() {
+  const box = $("#googleBtn");
+  const status = $("#googleStatus");
+  if (!state.config?.googleClientId) {
+    box.innerHTML = `<button class="btn btn-ghost" type="button" disabled>${escapeHtml(t("loginWithGoogle"))}</button>`;
+    status.textContent = t("googleNotConfigured");
+    return;
+  }
+  const render = () => {
+    if (!window.google?.accounts?.id) return false;
+    google.accounts.id.initialize({ client_id: state.config.googleClientId, callback: handleGoogleCredential });
+    google.accounts.id.renderButton(box, { theme: "outline", size: "large", text: "continue_with" });
+    updateGoogleStatusText();
+    return true;
+  };
+  if (!render()) {
+    let tries = 0;
+    const iv = setInterval(() => { if (render() || ++tries > 20) clearInterval(iv); }, 250);
+  }
+}
+
+/* ---------- Profile ---------- */
+function renderProfile() {
+  const u = state.user;
+  if (!u) return;
+  $("#pfDisplayName").value = u.displayNameSource === "custom" ? u.customDisplayName : u.googleDisplayName;
+  $("#pfDisplayName").placeholder = u.googleDisplayName && u.displayNameSource === "google"
+    ? u.googleDisplayName
+    : t("yourName");
+  $("#pfTiktok").value = u.tiktokUsername || "";
+  const img = $("#profileAvatar");
+  if (u.profilePictureUrl) {
+    img.src = u.profilePictureUrl;
+    img.hidden = false;
+    $("#avatarFallback").hidden = true;
+  } else {
+    img.hidden = true;
+    $("#avatarFallback").hidden = false;
+    $("#avatarFallback").textContent = (u.displayName || "?").trim().charAt(0).toUpperCase() || "?";
+  }
+  const box = $("#googleProfileBox");
+  // Toggle buttons: either layer can become effective again, whichever is
+  // not currently in use (custom <-> Google), as long as both exist.
+  const canToggleName = u.hasGoogle && u.googleDisplayName && u.customDisplayName;
+  const canTogglePic = u.hasGoogle && u.googleProfilePictureUrl && u.customProfilePictureUrl;
+  const showGoogleInfo = u.hasGoogle && (u.googleDisplayName || u.googleProfilePictureUrl);
+  box.hidden = !showGoogleInfo;
+  const nameBtn = $("#revertNameBtn");
+  nameBtn.hidden = !canToggleName;
+  nameBtn.textContent = u.displayNameSource === "google" ? t("useCustomName") : t("useGoogleName");
+  const picBtn = $("#revertPictureBtn");
+  picBtn.hidden = !canTogglePic;
+  picBtn.textContent = u.profilePictureSource === "google" ? t("useCustomPicture") : t("useGooglePicture");
+  if (showGoogleInfo) {
+    $("#googleProfileHint").textContent = t("googleProfileHintGeneric");
+  }
+  dirtyBaselines.profile = profileValues();
+  refreshProfileDirty();
+  fillSettingsInputs(u);
+  renderSummary();
+}
+
+/* Avatar upload: clicking the avatar/badge opens the picker; selecting a
+   file uploads immediately (no Save step) with a live preview first. The
+   file input is reset on every selection so the same file can be picked
+   again, and pictures can be replaced/switched any number of times. */
+async function uploadProfilePicture(file) {
+  if (!file) return;
+  const previewUrl = URL.createObjectURL(file);
+  const img = $("#profileAvatar");
+  img.src = previewUrl;
+  img.hidden = false;
+  $("#avatarFallback").hidden = true;
+  try {
+    const fd = new FormData();
+    fd.append("picture", file);
+    const data = await api("/api/me/profile-picture", { method: "POST", body: fd });
+    state.user = data.user;
+    renderProfile();
+    toast(t("pictureUpdated"));
+  } catch (err) {
+    toast(err.message);
+    renderProfile(); // fall back to the server's current picture
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+  }
+}
+
+async function loadInvite() {
+  try {
+    const inv = await api("/api/me/invite");
+    $("#inviteCode").textContent = inv.inviteCode;
+    $("#inviteLink").value = inv.inviteLink;
+    const qr = $("#inviteQr");
+    qr.src = inv.qrDataUrl;
+    qr.hidden = false;
+  } catch { /* invite loads after session */ }
+}
+
+/* ---------- Friends ---------- */
+function templateOptions(selectedId) {
+  const opts = [`<option value="">${escapeHtml(t("defaultOption"))}</option>`];
+  for (const t of state.templates) {
+    opts.push(`<option value="${t.id}" ${t.id === selectedId ? "selected" : ""}>${escapeHtml(t.name)}</option>`);
+  }
+  return opts.join("");
+}
+
+function renderFriends() {
+  const wrap = $("#friendsList");
+  if (!state.friends.length) {
+    wrap.innerHTML = `<div class="empty">${escapeHtml(t("noFriends"))}</div>`;
+    return;
+  }
+  wrap.innerHTML = "";
+  for (const f of state.friends) {
+    const el = document.createElement("div");
+    el.className = "card friend-item";
+    el.innerHTML = `
+      <div style="flex:1">
+        <strong>@${escapeHtml(f.tiktokUsername)}</strong>
+        <span class="badge">${f.source}</span>
+        ${f.linkedUser ? `<span class="badge">${escapeHtml(t("usesApp"))}</span>` : ""}
+        <label style="margin:4px 0 0">${escapeHtml(t("messageTemplateLabel"))}
+          <select data-template-for="${f.id}">${templateOptions(f.messageTemplate)}</select>
+        </label>
+      </div>
+      <label class="switch" title="${escapeHtml(t("notificationsForFriend"))}">
+        <input type="checkbox" data-notify-for="${f.id}" ${f.notificationsEnabled ? "checked" : ""} />
+        <span></span>
+      </label>
+      <button class="icon-btn" data-delete-friend="${f.id}" type="button" aria-label="${escapeHtml(t("removeFriend", { username: f.tiktokUsername }))}">✕</button>`;
+    wrap.appendChild(el);
+  }
+  wrap.querySelectorAll("[data-notify-for]").forEach((input) => {
+    input.addEventListener("change", async () => {
+      try {
+        await api(`/api/friends/${input.dataset.notifyFor}`, {
+          method: "PATCH", body: JSON.stringify({ notificationsEnabled: input.checked })
+        });
+        toast(input.checked ? t("notifOn") : t("notifOff"));
+      } catch (e) { toast(e.message); input.checked = !input.checked; }
+    });
+  });
+  wrap.querySelectorAll("[data-template-for]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      try {
+        await api(`/api/friends/${sel.dataset.templateFor}`, {
+          method: "PATCH", body: JSON.stringify({ messageTemplate: sel.value || null })
+        });
+        toast(t("templateAssigned"));
+      } catch (e) { toast(e.message); }
+    });
+  });
+  wrap.querySelectorAll("[data-delete-friend]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm(t("removeFriendConfirm"))) return;
+      try { await api(`/api/friends/${btn.dataset.deleteFriend}`, { method: "DELETE" }); await loadFriends(); }
+      catch (e) { toast(e.message); }
+    });
+  });
+}
+
+async function loadFriends() {
+  const data = await api("/api/friends");
+  state.friends = data.friends;
+  renderFriends();
+}
+
+/* ---------- Add Friend modal ---------- */
+function showAddTab(tab) {
+  $$("[data-add-tab]").forEach((b) => {
+    const active = b.dataset.addTab === tab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+  $$("[data-add-panel]").forEach((p) => { p.hidden = p.dataset.addPanel !== tab; });
+}
+
+function openAddFriendModal(tab = "invite") {
+  showAddTab(tab);
+  openModal("#addFriendModal");
+  const firstInput = $("#addFriendModal").querySelector(`[data-add-panel="${tab}"] input, [data-add-panel="${tab}"] textarea`);
+  firstInput?.focus();
+}
+
+function closeAddFriendModal() {
+  closeModal("#addFriendModal");
+}
+
+/* ---------- Templates ---------- */
+function renderTemplates() {
+  const wrap = $("#templatesList");
+  if (!state.templates.length) {
+    wrap.innerHTML = `<p class="hint">${escapeHtml(t("noTemplates"))}</p>`;
+    return;
+  }
+  wrap.innerHTML = state.templates.map((t) => `
+    <div class="card template-item">
+      <div style="flex:1">
+        <strong>${escapeHtml(t.name)}</strong>${t.isDefault ? `<span class="badge">${escapeHtml(t("defaultBadge"))}</span>` : ""}
+        <p style="white-space:pre-wrap;margin:6px 0 0">${escapeHtml(t.body)}</p>
+      </div>
+      <div>
+        <button class="icon-btn" data-edit-template="${t.id}" type="button">${escapeHtml(t("edit"))}</button>
+        ${t.isDefault ? "" : `<button class="icon-btn" data-default-template="${t.id}" type="button">${escapeHtml(t("makeDefault"))}</button>`}
+        <button class="icon-btn" data-delete-template="${t.id}" type="button">${escapeHtml(t("delete"))}</button>
+      </div>
+    </div>`).join("");
+  wrap.querySelectorAll("[data-edit-template]").forEach((b) => b.addEventListener("click", () => {
+    const t = state.templates.find((x) => x.id === b.dataset.editTemplate);
+    if (!t) return;
+    $("#templateEditId").value = t.id;
+    $("#templateName").value = t.name;
+    $("#templateBody").value = t.body;
+    $("#templateDefault").checked = t.isDefault;
+    $("#templateCancelEditBtn").hidden = false;
+    dirtyBaselines.template = templateValues();
+    updateTemplateSaveLabel();
+    refreshTemplateDirty();
+    openModal("#templateModal");
+  }));
+  wrap.querySelectorAll("[data-default-template]").forEach((b) => b.addEventListener("click", async () => {
+    try { await api(`/api/templates/${b.dataset.defaultTemplate}`, { method: "PATCH", body: JSON.stringify({ isDefault: true }) }); await loadTemplates(); }
+    catch (e) { toast(e.message); }
+  }));
+  wrap.querySelectorAll("[data-delete-template]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm(t("deleteTplConfirm"))) return;
+    try { await api(`/api/templates/${b.dataset.deleteTemplate}`, { method: "DELETE" }); await loadTemplates(); }
+    catch (e) { toast(e.message); }
+  }));
+}
+
+async function loadTemplates() {
+  const data = await api("/api/templates");
+  state.templates = data.templates;
+  renderTemplates();
+  renderSummary();
+  renderFriends();
+}
+
+/* ---------- Push ---------- */
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function refreshPushStatus() {
+  const el = $("#pushStatus");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    el.textContent = t("pushUnsupported");
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    el.textContent = sub ? t("pushEnabled") : t("pushNotEnabled");
+    if (Notification.permission === "denied") el.textContent = t("pushBlocked");
+  } catch { /* ignore */ }
+}
+
+async function enablePush() {
+  try {
+    if (!state.config?.vapidPublicKey) return toast(t("pushNoConfig"));
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return toast(t("pushDenied"));
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(state.config.vapidPublicKey)
+      });
+    }
+    await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    toast(t("pushEnabledToast"));
+    refreshPushStatus();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Action page ---------- */
+async function openAction(friendId) {
+  showView("action");
+  $("#actionStatus").textContent = t("loading");
+  try {
+    if (!token()) await ensureSession();
+    const data = await api(`/api/reminders/by-friend/${friendId}/today`);
+    state.action = { friendId, data };
+    $("#actionUsername").textContent = `@${data.friend.tiktokUsername}`;
+    $("#actionMessage").textContent = data.message;
+    $("#actionTemplateName").textContent = data.templateName ? t("actionTemplateLabel", { name: data.templateName }) : t("usingDefaultMessage");
+    $("#actionStatus").textContent = data.completed
+      ? t("alreadySent")
+      : data.snoozedUntil ? t("snoozedUntil", { time: new Date(data.snoozedUntil).toLocaleTimeString(currentLang === "th" ? "th-TH" : "en-US") }) : "";
+    $("#sentBtn").disabled = data.completed;
+  } catch (e) {
+    $("#actionStatus").textContent = e.message;
+  }
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { /* noop */ }
+  ta.remove();
+  return ok;
+}
+
+/* ---------- Boot ---------- */
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function refreshAll() {
+  renderProfile();
+  initGoogle();
+  await Promise.allSettled([loadInvite(), loadFriends(), loadTemplates(), refreshPushStatus()]);
+}
+
+async function enterApp() {
+  await ensureSession();
+  showView("app");
+  showTab("profile");
+  await refreshAll();
+  const pending = sessionStorage.getItem(INVITE_KEY);
+  if (pending) {
+    sessionStorage.removeItem(INVITE_KEY);
+    $("#inviteInput").value = pending;
+    showTab("friends");
+    openAddFriendModal("invite");
+    toast(t("inviteFilled"));
+  }
+}
+
+function openDefaultEditModal() {
+  const tpl = state.templates.find((x) => x.isDefault);
+  const u = state.user || {};
+  $("#dfltTemplateName").value = tpl?.name || "";
+  $("#dfltTemplateBody").value = tpl?.body || "";
+  $("#dfltReminderTime").value = u.reminderTime || DEFAULTS.reminderTime;
+  $("#dfltInterval").value = u.repeatIntervalMinutes ?? DEFAULTS.repeatIntervalMinutes;
+  $("#dfltMaxRepeats").value = u.maxRepeats ?? DEFAULTS.maxRepeats;
+  $("#dfltSnooze").value = u.snoozeMinutes ?? DEFAULTS.snoozeMinutes;
+  $("#dfltTimezone").value = u.timezone || DEFAULTS.timezone;
+  dirtyBaselines.defaultEdit = defaultEditValues();
+  refreshDefaultEditDirty();
+  openModal("#defaultEditModal");
+}
+
+function bindEvents() {
+  $("#startBtn").addEventListener("click", async () => {
+    $("#startBtn").disabled = true;
+    try { await enterApp(); } catch (e) { toast(e.message); } finally { $("#startBtn").disabled = false; }
+  });
+
+  $$(".nav-btn").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+  /* Language toggle + info popovers + generic modal closing */
+  $$(".lang-btn").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.setlang)));
+  $$(".info-btn").forEach((b) => b.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openInfo(b.dataset.info);
+  }));
+  $$(".modal-backdrop").forEach((m) => m.addEventListener("click", (e) => {
+    if (e.target === m) closeModal(`#${m.id}`); // backdrop click
+  }));
+  $$("[data-close-modal]").forEach((b) => b.addEventListener("click", () => closeModal(`#${b.dataset.closeModal}`)));
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    $$(".modal-backdrop").forEach((m) => { if (!m.hidden) closeModal(`#${m.id}`); });
+  });
+  // Dirty tracking: any edit in a tracked form re-evaluates its save button.
+  ["profileForm", "settingsForm", "templateForm", "defaultEditForm", "inviteForm", "manualForm", "bulkForm"].forEach((id) => {
+    const f = document.getElementById(id);
+    f?.addEventListener("input", refreshAllDirty);
+    f?.addEventListener("change", refreshAllDirty);
+  });
+  resetTemplateForm();
+
+  /* Profile */
+  $("#profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const body = { displayName: $("#pfDisplayName").value, tiktokUsername: $("#pfTiktok").value };
+      const data = await api("/api/me", { method: "PATCH", body: JSON.stringify(body) });
+      state.user = data.user;
+      renderProfile();
+      toast(t("profileSaved"));
+    } catch (err) { toast(err.message); }
+  });
+  // Avatar (image, fallback initial, or camera badge) opens the picker.
+  $("#avatarPickerBtn").addEventListener("click", () => $("#pfPicture").click());
+  $("#pfPicture").addEventListener("change", (e) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = ''; // reset so picking the same/new file again always fires "change"
+    if (file) uploadProfilePicture(file);
+  });
+  const revert = async (field, target) => {
+    try {
+      const data = await api("/api/me/revert-profile", { method: "POST", body: JSON.stringify({ field, target }) });
+      state.user = data.user; renderProfile(); toast(t("profileSwitched"));
+    } catch (e) { toast(e.message); }
+  };
+  $("#revertNameBtn").addEventListener("click", () =>
+    revert("name", state.user?.displayNameSource === "google" ? "custom" : "google"));
+  $("#revertPictureBtn").addEventListener("click", () =>
+    revert("picture", state.user?.profilePictureSource === "google" ? "custom" : "google"));
+  $("#copyInviteBtn").addEventListener("click", async () => {
+    await copyText($("#inviteLink").value);
+    toast(t("inviteCopied"));
+  });
+
+  /* Friends */
+  $("#openAddFriendBtn").addEventListener("click", () => openAddFriendModal("invite"));
+  $("#closeAddFriendBtn").addEventListener("click", closeAddFriendModal);
+  $$("[data-add-tab]").forEach((b) => b.addEventListener("click", () => showAddTab(b.dataset.addTab)));
+
+  $("#inviteForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const data = await api("/api/friends/by-invite", {
+        method: "POST",
+        body: JSON.stringify({ codeOrLink: $("#inviteInput").value, addBack: $("#addBackCheckbox").checked })
+      });
+      $("#inviteInput").value = "";
+      await loadFriends();
+      closeAddFriendModal();
+      refreshAddFriendDirty();
+      toast(data.addedBack ? t("friendAddedBack") : t("friendAddedInvite"));
+    } catch (err) { toast(err.message); }
+  });
+  $("#manualForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("/api/friends", { method: "POST", body: JSON.stringify({ tiktokUsername: $("#manualUsername").value }) });
+      $("#manualUsername").value = "";
+      await loadFriends();
+      closeAddFriendModal();
+      refreshAddFriendDirty();
+      toast(t("friendAdded"));
+    } catch (err) { toast(err.message); }
+  });
+  $("#bulkForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const data = await api("/api/friends/bulk", { method: "POST", body: JSON.stringify({ text: $("#bulkText").value }) });
+      $("#bulkText").value = "";
+      await loadFriends();
+      closeAddFriendModal();
+      refreshAddFriendDirty();
+      toast(t("bulkAdded", { added: data.added?.length ?? 0 }) + (data.duplicates?.length ? t("bulkDuplicates", { count: data.duplicates.length }) : ""));
+    } catch (err) { toast(err.message); }
+  });
+
+  /* Templates + settings (compact page, forms live in modals) */
+  $("#openTemplateModalBtn").addEventListener("click", () => {
+    resetTemplateForm();
+    openModal("#templateModal");
+  });
+  $("#openSettingsModalBtn").addEventListener("click", () => {
+    fillSettingsInputs(state.user); // reopening resets to saved values
+    openModal("#settingsModal");
+  });
+  $("#editDefaultBtn").addEventListener("click", openDefaultEditModal);
+
+  $("#templateForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = $("#templateEditId").value;
+    const payload = { name: $("#templateName").value.trim(), body: $("#templateBody").value.trim(), isDefault: $("#templateDefault").checked };
+    try {
+      if (id) await api(`/api/templates/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      else await api("/api/templates", { method: "POST", body: JSON.stringify(payload) });
+      resetTemplateForm(); // baseline reset -> save button gray again
+      closeModal("#templateModal");
+      await loadTemplates();
+      toast(t("templateSaved"));
+    } catch (err) { toast(err.message); }
+  });
+  $("#templateCancelEditBtn").addEventListener("click", () => {
+    resetTemplateForm();
+    closeModal("#templateModal");
+  });
+  $("#settingsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const data = await api("/api/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          reminderTime: $("#setReminderTime").value,
+          repeatIntervalMinutes: Number($("#setInterval").value),
+          maxRepeats: Number($("#setMaxRepeats").value),
+          snoozeMinutes: Number($("#setSnooze").value),
+          timezone: $("#setTimezone").value.trim() || DEFAULTS.timezone
+        })
+      });
+      state.user = data.user;
+      renderProfile(); // resets settings baseline -> gray again
+      closeModal("#settingsModal");
+      toast(t("settingsSaved"));
+    } catch (err) { toast(err.message); }
+  });
+  $("#defaultEditForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const c = defaultEditValues();
+    try {
+      const tpl = state.templates.find((x) => x.isDefault);
+      const tplPayload = { name: c.name.trim(), body: c.body.trim(), isDefault: true };
+      if (tpl) await api(`/api/templates/${tpl.id}`, { method: "PATCH", body: JSON.stringify(tplPayload) });
+      else await api("/api/templates", { method: "POST", body: JSON.stringify(tplPayload) });
+      const data = await api("/api/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          reminderTime: c.reminderTime,
+          repeatIntervalMinutes: Number(c.repeatIntervalMinutes),
+          maxRepeats: Number(c.maxRepeats),
+          snoozeMinutes: Number(c.snoozeMinutes),
+          timezone: c.timezone.trim() || DEFAULTS.timezone
+        })
+      });
+      state.user = data.user;
+      await loadTemplates();
+      renderProfile();
+      closeModal("#defaultEditModal");
+      toast(t("defaultSaved"));
+    } catch (err) { toast(err.message); }
+  });
+
+  /* Push */
+  $("#enablePushBtn").addEventListener("click", enablePush);
+  $("#testPushBtn").addEventListener("click", async () => {
+    try {
+      const data = await api("/api/push/test", { method: "POST", body: JSON.stringify({}) });
+      toast(data.delivered ? t("testSent") : t("testNoSub"));
+    } catch (e) { toast(e.message); }
+  });
+
+  /* Action page */
+  $("#copyOpenBtn").addEventListener("click", async () => {
+    if (!state.action) return;
+    const copied = await copyText(state.action.data.message);
+    window.open(state.action.data.tiktokUrl, "_blank", "noopener");
+    toast(copied ? t("copyOk") : t("copyFail"));
+  });
+  $("#sentBtn").addEventListener("click", async () => {
+    if (!state.action) return;
+    try {
+      await api(`/api/reminders/by-friend/${state.action.friendId}/complete`, { method: "POST", body: JSON.stringify({}) });
+      $("#sentBtn").disabled = true;
+      $("#actionStatus").textContent = t("alreadySent");
+      toast(t("markedSent"));
+    } catch (e) { toast(e.message); }
+  });
+  $("#snoozeBtn").addEventListener("click", async () => {
+    if (!state.action) return;
+    try {
+      const data = await api(`/api/reminders/by-friend/${state.action.friendId}/snooze`, { method: "POST", body: JSON.stringify({}) });
+      $("#actionStatus").textContent = t("snoozedUntil", { time: new Date(data.snoozedUntil).toLocaleTimeString(currentLang === "th" ? "th-TH" : "en-US") });
+      toast(t("snoozedToast"));
+    } catch (e) { toast(e.message); }
+  });
+  $("#actionBackBtn").addEventListener("click", async () => {
+    history.replaceState(null, "", "/");
+    if (token()) { showView("app"); showTab("friends"); await refreshAll(); }
+    else showView("landing");
+  });
+}
+
+async function init() {
+  try {
+    const res = await fetch("/api/config");
+    state.config = await res.json();
+  } catch { state.config = {}; }
+  const cfg = state.config || {};
+  document.title = cfg.appName || document.title;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (cfg.themeColor && themeMeta) themeMeta.setAttribute("content", cfg.themeColor);
+  $$("[data-app-name]").forEach((el) => { el.textContent = cfg.appName || el.textContent; });
+  if (cfg.tagline) document.querySelector('meta[name="description"]')?.setAttribute("content", cfg.tagline);
+  applyI18n();
+  renderSteps();
+
+  const params = new URLSearchParams(location.search);
+  const invite = params.get("invite");
+  if (invite) {
+    sessionStorage.setItem(INVITE_KEY, invite.toUpperCase());
+    const banner = $("#inviteBanner");
+    banner.hidden = false;
+    banner.textContent = t("inviteBanner");
+  }
+
+  bindEvents();
+
+  const actionMatch = location.hash.match(/^#\/action\/([\w-]+)/);
+  if (actionMatch) {
+    openAction(actionMatch[1]);
+    return;
+  }
+  showView("landing");
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);
