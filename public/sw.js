@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "tiktok-streaks-saver-v3";
+const CACHE = "tiktok-streaks-saver-v4";
 const CORE = ["/", "/index.html", "/styles.css", "/app.js", "/icons/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

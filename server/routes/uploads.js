@@ -1,5 +1,6 @@
 "use strict";
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const express = require("express");
 const multer = require("multer");
@@ -7,8 +8,15 @@ const { requireAuth } = require("../middleware/auth");
 
 const router = express.Router();
 
-const uploadDir = path.join(__dirname, "..", "..", "uploads", "profiles");
-fs.mkdirSync(uploadDir, { recursive: true });
+let uploadDir = path.join(__dirname, "..", "..", "uploads", "profiles");
+try {
+  fs.mkdirSync(uploadDir, { recursive: true });
+} catch {
+  // Serverless filesystems (e.g. Vercel) are read-only outside /tmp.
+  uploadDir = path.join(os.tmpdir(), "tss-uploads", "profiles");
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+router.uploadDir = uploadDir;
 
 const upload = multer({
   storage: multer.diskStorage({

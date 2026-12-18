@@ -1,8 +1,10 @@
 "use strict";
+const os = require("os");
 const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const config = require("./config");
+const { connectDB } = require("./db");
 const pushService = require("./services/pushService");
 const { tickHandler } = require("./routes/reminders");
 
@@ -12,9 +14,23 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
+// Lazy, cached DB connection: on serverless (Vercel) there is no startup
+// hook, so connect on first API/tick request and reuse across invocations.
+// Static files, /api/config, /healthz and the manifest don't need MongoDB.
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith("/api/") && req.path !== "/tick") return next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 const publicDir = path.join(__dirname, "..", "public");
 const uploadsDir = path.join(__dirname, "..", "uploads");
 app.use("/uploads", express.static(uploadsDir, { maxAge: "7d" }));
+app.use("/uploads", express.static(path.join(os.tmpdir(), "tss-uploads"), { maxAge: "7d" }));
 
 // Public config for the frontend — app name comes from config/app.config.js
 app.get("/api/config", (req, res) => {

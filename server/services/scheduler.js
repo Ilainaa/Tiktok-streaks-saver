@@ -75,6 +75,10 @@ async function runDueReminders(now = new Date()) {
 }
 
 function startInternalTimer(intervalMs = 30 * 1000) {
+  if (process.env.VERCEL) {
+    console.log("[scheduler] VERCEL detected — internal timer disabled (use GET /tick via external cron)");
+    return null;
+  }
   const timer = setInterval(() => {
     runDueReminders().catch((err) => console.error("[scheduler]", err));
   }, intervalMs);

@@ -17,6 +17,7 @@ const state = {
 const TOKEN_KEY = "tss_token";
 const GUEST_KEY = "tss_guest_id";
 const INVITE_KEY = "tss_pending_invite";
+const STARTED_KEY = "tss_started";
 const LANG_KEY = "tss_lang";
 const DEFAULTS = { reminderTime: "23:00", repeatIntervalMinutes: 2, maxRepeats: 15, snoozeMinutes: 10, timezone: "Asia/Bangkok" };
 
@@ -424,6 +425,15 @@ function toast(msg, ms = 3200) {
 function token() { return localStorage.getItem(TOKEN_KEY) || ""; }
 function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
 
+/* Returning users skip the landing page: once Start was clicked (or a
+   session exists) we remember it and go straight into the app. */
+function hasStarted() {
+  try { return localStorage.getItem(STARTED_KEY) === "1"; } catch { return false; }
+}
+function markStarted() {
+  try { localStorage.setItem(STARTED_KEY, "1"); } catch { /* private mode — landing will show again, harmless */ }
+}
+
 async function api(path, opts = {}) {
   const headers = { ...(opts.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(opts.headers || {}) };
   if (token()) headers.Authorization = `Bearer ${token()}`;
@@ -460,6 +470,7 @@ async function ensureSession() {
     try {
       const { user } = await api("/api/me");
       state.user = user;
+      markStarted();
       return user;
     } catch { setToken(""); }
   }
@@ -469,6 +480,7 @@ async function ensureSession() {
   });
   setToken(data.token);
   state.user = data.user;
+  markStarted();
   return data.user;
 }
 
@@ -1086,16 +1098,30 @@ async function init() {
 
   bindEvents();
 
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
+  // Deep links first: a notification action URL opens the action page,
+  // and an invite link is handled by enterApp() below.
   const actionMatch = location.hash.match(/^#\/action\/([\w-]+)/);
   if (actionMatch) {
     openAction(actionMatch[1]);
     return;
   }
-  showView("landing");
 
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  // Returning user (clicked Start before, or has a session): skip the
+  // landing page and go straight into the app (Profile tab, or the
+  // invite flow inside enterApp when ?invite= is present).
+  if (hasStarted() || token()) {
+    enterApp().catch((err) => {
+      toast(err.message);
+      showView("landing");
+    });
+    return;
   }
+
+  showView("landing");
 }
 
 document.addEventListener("DOMContentLoaded", init);

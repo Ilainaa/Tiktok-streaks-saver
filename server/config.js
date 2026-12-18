@@ -19,6 +19,7 @@ module.exports = {
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || "development",
   isProduction: process.env.NODE_ENV === "production",
+  isVercel: Boolean(process.env.VERCEL),
   mongoUri: process.env.MONGODB_URI || "",
   jwtSecret: warnIfMissing("JWT_SECRET", process.env.JWT_SECRET) || "dev-only-secret-change-in-production",
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
