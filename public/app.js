@@ -581,10 +581,20 @@ async function uploadProfilePicture(file) {
 
 async function loadInvite() {
   try {
-    const inv = await api("/api/me/invite");
-    $("#inviteCode").textContent = inv.inviteCode;
-    $("#inviteLink").value = inv.inviteLink;
+    // Ask the server to render the QR for THIS origin (window.location.origin
+    // is https://…vercel.app in production, http://localhost:PORT locally),
+    // so the QR code encodes exactly the link built below.
+    const originParam = encodeURIComponent(window.location.origin);
+    const inv = await api(`/api/me/invite?origin=${originParam}`);
+    const code = inv.inviteCode;
+    let link = `${window.location.origin}/?invite=${code}`;
+    if (!window.location.origin || window.location.origin === "null") link = inv.inviteLink;
+    $("#inviteCode").textContent = code;
+    $("#inviteLink").value = link;
     const qr = $("#inviteQr");
+    // Server QR is generated from the validated same origin; if it somehow
+    // differs from the link above, prefer showing the server's QR+link pair
+    // only when our local build is unavailable (handled by fallback above).
     qr.src = inv.qrDataUrl;
     qr.hidden = false;
   } catch { /* invite loads after session */ }

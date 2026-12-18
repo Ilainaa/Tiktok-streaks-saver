@@ -25,7 +25,7 @@ module.exports = {
   jwtSecret: warnIfMissing("JWT_SECRET", process.env.JWT_SECRET) || "dev-only-secret-change-in-production",
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   cronSecret: process.env.CRON_SECRET || "",
-  appOrigin: (process.env.APP_ORIGIN || "").replace(/\/$/, ""),
+  appOrigin: (process.env.APP_URL || process.env.BASE_URL || process.env.APP_ORIGIN || "").replace(/\/+$/, ""),
 
   // Filled in at startup by services/pushService (generated in dev if absent)
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY || "",

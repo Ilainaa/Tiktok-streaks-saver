@@ -11,6 +11,7 @@ const { tickHandler } = require("./routes/reminders");
 pushService.ensureVapid();
 
 const app = express();
+app.set("trust proxy", true); // honour x-forwarded-proto/host behind Vercel & proxies
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 

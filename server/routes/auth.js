@@ -10,10 +10,36 @@ const { ensureDefaultTemplate } = require("../services/seedTemplate");
 
 const router = express.Router();
 
-function publicOrigin(req) {
-  if (config.appOrigin) return config.appOrigin;
-  const proto = req.headers["x-forwarded-proto"] || req.protocol || "http";
-  return `${proto}://${req.headers.host}`;
+function originFromRequest(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "")
+    .split(",")[0].trim() || (config.isVercel ? "https" : "http");
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+    .split(",")[0].trim();
+  return host ? `${proto}://${host}` : "";
+}
+
+/**
+ * Public origin for invite links/QR codes, in priority order:
+ *  1. a browser-supplied origin (?origin=window.location.origin) that
+ *     matches this request's derived origin or the configured canonical
+ *     origin — so the QR code encodes exactly the link the page shows;
+ *  2. APP_URL / BASE_URL / APP_ORIGIN env override (canonical domain);
+ *  3. origin derived from x-forwarded-proto + host headers (Vercel);
+ *  4. localhost only as a last resort when there is no Host header at all.
+ * Never hard-code a localhost origin ahead of these on a deployment.
+ */
+function publicOrigin(req, requestedOrigin) {
+  const derived = originFromRequest(req);
+  if (requestedOrigin) {
+    try {
+      const u = new URL(requestedOrigin);
+      const allowed = [derived, config.appOrigin].filter(Boolean);
+      if ((u.protocol === "http:" || u.protocol === "https:") && allowed.includes(u.origin)) {
+        return u.origin;
+      }
+    } catch { /* fall through to env/derived */ }
+  }
+  return config.appOrigin || derived || "http://localhost:3000";
 }
 
 async function ensureInviteCode(user) {
@@ -155,7 +181,7 @@ router.post("/me/revert-profile", requireAuth, async (req, res, next) => {
 router.get("/me/invite", requireAuth, async (req, res, next) => {
   try {
     const code = await ensureInviteCode(req.user);
-    const link = `${publicOrigin(req)}/?invite=${code}`;
+    const link = `${publicOrigin(req, String(req.query.origin || ""))}/?invite=${code}`;
     const qrDataUrl = await QRCode.toDataURL(link, { width: 320, margin: 2 });
     res.json({ inviteCode: code, inviteLink: link, qrDataUrl });
   } catch (err) { next(err); }
