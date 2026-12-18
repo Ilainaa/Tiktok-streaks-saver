@@ -117,6 +117,12 @@ body.modal-open { overflow: hidden; }
 .info-btn:hover { background: var(--pink); color: #FFFFFF; }
 .info-body { color: var(--muted); line-height: 1.65; margin: 10px 0 2px; }
 
+/* Notifications card button states: gray = OFF, pink tint = ON */
+.btn-push-off { background: #E5E7EB; border-color: #E5E7EB; color: #4B5563; box-shadow: none; }
+.btn-push-off:hover { background: #DFE3EA; }
+.btn-push-tint { background: var(--pink-tint); border-color: var(--border); color: var(--pink-dark); }
+.btn-push-tint:disabled { opacity: 1; background: var(--pink-tint); color: var(--pink-dark); cursor: default; }
+
 /* Compact summary rows (Reminders page) */
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .row-between h3 { margin: 0; }

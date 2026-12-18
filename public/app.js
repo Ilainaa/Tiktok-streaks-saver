@@ -80,7 +80,7 @@ const I18N = {
     saveReminderSettings: "Save reminder settings", settingsSaved: "Reminder settings saved. Daily reminders use your timezone.",
     notificationsTitle: "Notifications on this device", enableNotifications: "Enable notifications", sendTestPush: "Send test push",
     pushUnsupported: "This browser doesn't support push notifications — open the installed app / a supporting browser to get reminders.",
-    pushEnabled: "Notifications are enabled on this device.",
+    pushEnabled: "Notifications are enabled on this device.", notificationsOn: "Notifications on",
     pushNotEnabled: "Not enabled yet on this device. Enable it to receive reminders even when the app is closed.",
     pushBlocked: "Notifications are blocked in browser settings for this site.",
     pushNoConfig: "Push isn't configured on the server (VAPID keys missing).",
@@ -175,7 +175,7 @@ const I18N = {
     saveReminderSettings: "บันทึกการตั้งค่าเตือน", settingsSaved: "บันทึกการตั้งค่าเตือนแล้ว การเตือนรายวันใช้เขตเวลาของคุณ",
     notificationsTitle: "การแจ้งเตือนบนอุปกรณ์นี้", enableNotifications: "เปิดการแจ้งเตือน", sendTestPush: "ส่งทดสอบการแจ้งเตือน",
     pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนแบบพุช — เปิดแอปที่ติดตั้งหรือเบราว์เซอร์ที่รองรับเพื่อรับการเตือน",
-    pushEnabled: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+    pushEnabled: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว", notificationsOn: "เปิดการแจ้งเตือนอยู่",
     pushNotEnabled: "ยังไม่ได้เปิดบนอุปกรณ์นี้ เปิดเพื่อรับการเตือนแม้ปิดแอปอยู่",
     pushBlocked: "การแจ้งเตือนถูกบล็อกในการตั้งค่าเบราว์เซอร์สำหรับไซต์นี้",
     pushNoConfig: "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าพุช (ไม่มี VAPID keys)",
@@ -727,25 +727,62 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
+/* Button states for the Notifications card:
+   off/unsupported/denied -> Enable is gray (clickable unless unsupported),
+   Send test push is disabled-gray. on -> Enable is disabled pink-tinted
+   ("Notifications on"), Send test push is active pink. */
+function renderPushButtons(mode) {
+  const enableBtn = $("#enablePushBtn");
+  const testBtn = $("#testPushBtn");
+  if (!enableBtn || !testBtn) return;
+  enableBtn.classList.remove("btn-push-off", "btn-push-tint", "is-clean", "btn-secondary", "btn-primary");
+  testBtn.classList.remove("btn-push-off", "btn-push-tint", "is-clean", "btn-ghost", "btn-secondary", "btn-primary");
+  if (mode === "on") {
+    enableBtn.classList.add("btn-push-tint");
+    enableBtn.disabled = true;
+    enableBtn.textContent = t("notificationsOn");
+    testBtn.classList.add("btn-primary");
+    testBtn.disabled = false;
+  } else {
+    enableBtn.classList.add("btn-push-off");
+    enableBtn.disabled = mode === "unsupported";
+    enableBtn.textContent = t("enableNotifications");
+    testBtn.classList.add("is-clean");
+    testBtn.disabled = true;
+  }
+}
+
 async function refreshPushStatus() {
   const el = $("#pushStatus");
+  if (!el) return;
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     el.textContent = t("pushUnsupported");
+    renderPushButtons("unsupported");
     return;
   }
   try {
-    const reg = await navigator.serviceWorker.getRegistration();
+    const reg = await navigator.serviceWorker.ready.catch(() => null);
     const sub = reg ? await reg.pushManager.getSubscription() : null;
-    el.textContent = sub ? t("pushEnabled") : t("pushNotEnabled");
-    if (Notification.permission === "denied") el.textContent = t("pushBlocked");
-  } catch { /* ignore */ }
+    if (sub && Notification.permission === "granted") {
+      el.textContent = t("pushEnabled");
+      renderPushButtons("on");
+    } else if (Notification.permission === "denied") {
+      el.textContent = t("pushBlocked");
+      renderPushButtons("off");
+    } else {
+      el.textContent = t("pushNotEnabled");
+      renderPushButtons("off");
+    }
+  } catch {
+    renderPushButtons("off");
+  }
 }
 
 async function enablePush() {
   try {
     if (!state.config?.vapidPublicKey) return toast(t("pushNoConfig"));
     const permission = await Notification.requestPermission();
-    if (permission !== "granted") return toast(t("pushDenied"));
+    if (permission !== "granted") { refreshPushStatus(); return toast(t("pushDenied")); }
     const reg = await navigator.serviceWorker.register("/sw.js");
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
@@ -757,7 +794,7 @@ async function enablePush() {
     await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
     toast(t("pushEnabledToast"));
     refreshPushStatus();
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); refreshPushStatus(); }
 }
 
 /* ---------- Action page ---------- */
