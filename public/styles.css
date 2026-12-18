@@ -130,6 +130,11 @@ body.modal-open { overflow: hidden; }
 .btn-push-off:hover { background: #DFE3EA; }
 .btn-push-tint { background: var(--pink-tint); border-color: var(--border); color: var(--pink-dark); }
 .btn-push-tint:disabled { opacity: 1; background: var(--pink-tint); color: var(--pink-dark); cursor: default; }
+.btn-push-on { background: var(--pink); border-color: var(--pink); color: #FFFFFF; box-shadow: 0 4px 14px rgba(236, 72, 153, 0.3); }
+.btn-push-on:hover { background: var(--pink-bright); }
+.push-spinner { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: push-spin 0.7s linear infinite; }
+@keyframes push-spin { to { transform: rotate(360deg); } }
 
 /* Add-to-Home-Screen collapsible guide (Reminders page) */
 .home-screen-card summary { cursor: pointer; font-weight: 700; color: var(--text); }

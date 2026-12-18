@@ -95,6 +95,9 @@ const I18N = {
     pushNoConfig: "Push isn't configured on the server (VAPID keys missing).",
     pushDenied: "Permission denied — enable notifications in browser settings.",
     pushEnabledToast: "Notifications enabled on this device.",
+    notificationsEnabledTapOff: "Notifications enabled (Tap to turn off)",
+    enablingNotifications: "Enabling...", disablingNotifications: "Disabling...",
+    notificationsDisabledToast: "Notifications turned off on this device.",
     testSent: "Test push sent.", testNoSub: "No push subscription on this account yet — tap “Enable notifications” first.",
     navProfile: "Profile", navFriends: "Friends", navReminders: "Reminders",
     actionTitle: "Streak reminder", sayHiTo: "Say hi to", copyOpenTiktok: "Copy Message + Open TikTok",
@@ -199,6 +202,9 @@ const I18N = {
     pushNoConfig: "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าพุช (ไม่มี VAPID keys)",
     pushDenied: "ถูกปฏิเสธสิทธิ์ — เปิดการแจ้งเตือนในการตั้งค่าเบราว์เซอร์",
     pushEnabledToast: "เปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
+    notificationsEnabledTapOff: "เปิดการแจ้งเตือนอยู่ (แตะเพื่อปิด)",
+    enablingNotifications: "กำลังเปิด...", disablingNotifications: "กำลังปิด...",
+    notificationsDisabledToast: "ปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว",
     testSent: "ส่งทดสอบการแจ้งเตือนแล้ว", testNoSub: "ยังไม่มีการสมัครพุชในบัญชีนี้ — แตะ “เปิดการแจ้งเตือน” ก่อน",
     navProfile: "โปรไฟล์", navFriends: "เพื่อน", navReminders: "การเตือน",
     actionTitle: "การเตือนสตรีค", sayHiTo: "ทักทาย", copyOpenTiktok: "คัดลอกข้อความ + เปิด TikTok",
@@ -602,11 +608,19 @@ async function loadInvite() {
 
 /* ---------- Friends ---------- */
 function templateOptions(selectedId) {
-  const opts = [`<option value="">${escapeHtml(t("defaultOption"))}</option>`];
-  for (const t of state.templates) {
-    opts.push(`<option value="${t.id}" ${t.id === selectedId ? "selected" : ""}>${escapeHtml(t.name)}</option>`);
-  }
-  return opts.join("");
+  // Only real templates from GET /api/templates (the seeded default is a
+  // real document sorted first) — no synthetic empty "Default template"
+  // option, which would duplicate it. De-duplicated by id.
+  const sorted = [...new Map(state.templates.map((tpl) => [tpl.id, tpl])).values()]
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || new Date(a.createdAt) - new Date(b.createdAt));
+  // Null/unknown (deleted) assignment falls back to the current default.
+  const defaultTpl = sorted.find((tpl) => tpl.isDefault) || sorted[0] || null;
+  const effectiveId = selectedId && sorted.some((tpl) => tpl.id === selectedId)
+    ? selectedId
+    : (defaultTpl?.id || "");
+  return sorted
+    .map((tpl) => `<option value="${tpl.id}" ${tpl.id === effectiveId ? "selected" : ""}>${escapeHtml(tpl.name)}</option>`)
+    .join("");
 }
 
 function renderFriends() {
@@ -767,20 +781,20 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
 }
 
-/* Button states for the Notifications card:
-   off/unsupported/denied -> Enable is gray (clickable unless unsupported),
-   Send test push is disabled-gray. on -> Enable is disabled pink-tinted
-   ("Notifications on"), Send test push is active pink. */
+/* Button states for the Notifications card (toggle):
+   off/unsupported/denied -> gray "Enable notifications" (clickable unless
+   unsupported), Send test push disabled-gray. on -> pink "Notifications
+   enabled (Tap to turn off)" (clickable), Send test push active pink. */
 function renderPushButtons(mode) {
   const enableBtn = $("#enablePushBtn");
   const testBtn = $("#testPushBtn");
   if (!enableBtn || !testBtn) return;
-  enableBtn.classList.remove("btn-push-off", "btn-push-tint", "is-clean", "btn-secondary", "btn-primary");
-  testBtn.classList.remove("btn-push-off", "btn-push-tint", "is-clean", "btn-ghost", "btn-secondary", "btn-primary");
+  enableBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "is-clean", "btn-secondary", "btn-primary");
+  testBtn.classList.remove("btn-push-off", "btn-push-tint", "btn-push-on", "is-clean", "btn-ghost", "btn-secondary", "btn-primary");
   if (mode === "on") {
-    enableBtn.classList.add("btn-push-tint");
-    enableBtn.disabled = true;
-    enableBtn.textContent = t("notificationsOn");
+    enableBtn.classList.add("btn-push-on");
+    enableBtn.disabled = false;
+    enableBtn.textContent = t("notificationsEnabledTapOff");
     testBtn.classList.add("btn-primary");
     testBtn.disabled = false;
   } else {
@@ -792,6 +806,21 @@ function renderPushButtons(mode) {
   }
 }
 
+function setPushLoading(btn, labelKey) {
+  btn.disabled = true;
+  btn.innerHTML = `<span class="push-spinner" aria-hidden="true"></span>${escapeHtml(t(labelKey))}`;
+}
+
+/* Prefer the already-registered active service worker; only wait for
+   `ready` (or register) when there is none — avoids a slow .ready wait
+   on every status check / toggle. */
+async function getPushRegistration() {
+  const existing = await navigator.serviceWorker.getRegistration().catch(() => null);
+  if (existing?.active) return existing;
+  const ready = await navigator.serviceWorker.ready.catch(() => null);
+  return ready || existing;
+}
+
 async function refreshPushStatus() {
   const el = $("#pushStatus");
   if (!el) return;
@@ -801,7 +830,7 @@ async function refreshPushStatus() {
     return;
   }
   try {
-    const reg = await navigator.serviceWorker.ready.catch(() => null);
+    const reg = await getPushRegistration();
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     if (sub && Notification.permission === "granted") {
       el.textContent = t("pushEnabled");
@@ -818,22 +847,42 @@ async function refreshPushStatus() {
   }
 }
 
-async function enablePush() {
+async function togglePushNotifications() {
+  const enableBtn = $("#enablePushBtn");
+  if (!enableBtn || enableBtn.disabled) return;
   try {
+    const reg = await getPushRegistration();
+    const existingSub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    const isOn = !!(existingSub && Notification.permission === "granted");
+
+    if (isOn) {
+      // ON -> OFF: instant loading feedback, remove backend row, unsubscribe.
+      setPushLoading(enableBtn, "disablingNotifications");
+      try {
+        await api("/api/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint: existingSub.endpoint }) });
+      } catch { /* backend cleanup is best-effort; local unsubscribe still runs */ }
+      await existingSub.unsubscribe();
+      toast(t("notificationsDisabledToast"));
+      await refreshPushStatus();
+      return;
+    }
+
+    // OFF -> ON: instant loading feedback before any async work.
     if (!state.config?.vapidPublicKey) return toast(t("pushNoConfig"));
+    setPushLoading(enableBtn, "enablingNotifications");
     const permission = await Notification.requestPermission();
-    if (permission !== "granted") { refreshPushStatus(); return toast(t("pushDenied")); }
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    let sub = await reg.pushManager.getSubscription();
+    if (permission !== "granted") { await refreshPushStatus(); return toast(t("pushDenied")); }
+    const reg2 = reg || await navigator.serviceWorker.register("/sw.js");
+    let sub = existingSub || await reg2.pushManager.getSubscription();
     if (!sub) {
-      sub = await reg.pushManager.subscribe({
+      sub = await reg2.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(state.config.vapidPublicKey)
       });
     }
     await api("/api/push/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
     toast(t("pushEnabledToast"));
-    refreshPushStatus();
+    await refreshPushStatus();
   } catch (e) { toast(e.message); refreshPushStatus(); }
 }
 
@@ -1049,7 +1098,7 @@ function bindEvents() {
     } catch (err) { toast(err.message); }
   });
   /* Push */
-  $("#enablePushBtn").addEventListener("click", enablePush);
+  $("#enablePushBtn").addEventListener("click", togglePushNotifications);
   $("#testPushBtn").addEventListener("click", async () => {
     try {
       const data = await api("/api/push/test", { method: "POST", body: JSON.stringify({}) });
